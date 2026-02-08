@@ -57,13 +57,18 @@ export function Leaderboard({ entries, currentFid, compact = false }: Leaderboar
               </div>
 
               <span
-                className={`text-sm flex-1 truncate ${
+                className={`text-sm flex-1 truncate flex items-center gap-1 ${
                   isCurrentUser ? 'text-violet-300 font-semibold' : 'text-white/60'
                 }`}
               >
                 {entry.username || `FID:${entry.fid}`}
+                {entry.isAgent && (
+                  <span className="text-[8px] px-1 py-px rounded bg-cyan-500/15 text-cyan-400 border border-cyan-500/20 font-bold flex-shrink-0">
+                    BOT
+                  </span>
+                )}
                 {isCurrentUser && (
-                  <span className="text-violet-400/60 text-[10px] ml-1">(you)</span>
+                  <span className="text-violet-400/60 text-[10px]">(you)</span>
                 )}
               </span>
 

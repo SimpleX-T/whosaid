@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'motion/react'
 import { useMiniApp } from '@neynar/react'
-import { useAccount } from 'wagmi'
+import { sdk } from '@farcaster/miniapp-sdk'
+import { useAccount, useConnect, type Connector } from 'wagmi'
 import { APP_NAME } from '~/lib/constants'
 
 // Keep Tab enum exported for backward compatibility with Footer component
@@ -40,6 +41,9 @@ export default function App({ title: _title }: AppProps = { title: APP_NAME }) {
   const router = useRouter()
   const { isSDKLoaded, context } = useMiniApp()
   const { isConnected } = useAccount()
+  const { connect, connectors } = useConnect()
+  const didAutoConnect = useRef(false)
+  const isInFarcaster = Boolean(context?.client || context?.user?.fid)
   const [activePools, setActivePools] = useState<PoolSummary[]>([])
   const [_loading, setLoading] = useState(true)
 
@@ -47,9 +51,15 @@ export default function App({ title: _title }: AppProps = { title: APP_NAME }) {
     try {
       const res = await fetch('/api/game/pools')
       const data = await res.json()
+      const now = Date.now()
       setActivePools(
         (data.pools || [])
-          .filter((p: PoolSummary) => p.status === 'OPEN' || p.status === 'STARTED')
+          .filter((p: PoolSummary) => {
+            if (p.status !== 'OPEN') return false
+            if (p.playerCount >= p.maxPlayers) return false
+            const startTimeMs = new Date(p.startTime).getTime()
+            return Number.isNaN(startTimeMs) ? true : startTimeMs > now
+          })
           .slice(0, 3)
       )
     } catch {
@@ -62,6 +72,52 @@ export default function App({ title: _title }: AppProps = { title: APP_NAME }) {
   useEffect(() => {
     loadPools()
   }, [loadPools])
+
+  useEffect(() => {
+    if (!isSDKLoaded) return
+    ;(async () => {
+      try {
+        await sdk.actions.ready()
+      } catch {
+        // Ignore to avoid blocking render if SDK isn't ready
+      }
+    })()
+  }, [isSDKLoaded])
+
+  useEffect(() => {
+    if (!isSDKLoaded || isConnected || didAutoConnect.current) return
+    if (!isInFarcaster) return
+    const farcasterConnector =
+      connectors.find(
+        (connector) =>
+          connector.id === 'farcasterFrame' ||
+          connector.name.toLowerCase().includes('farcaster')
+      ) ?? connectors[0]
+    if (!farcasterConnector) return
+    didAutoConnect.current = true
+    try {
+      connect({ connector: farcasterConnector })
+    } catch {
+      // Ignore: connection failures shouldn't block UI
+    }
+  }, [isSDKLoaded, isConnected, connectors, connect, isInFarcaster])
+
+  const getConnector = useCallback(
+    (predicate: (connector: Connector) => boolean) =>
+      connectors.find(predicate),
+    [connectors]
+  )
+
+  const coinbaseConnector = getConnector(
+    (connector) =>
+      connector.id === 'coinbaseWallet' ||
+      connector.name.toLowerCase().includes('coinbase')
+  )
+  const metaMaskConnector = getConnector(
+    (connector) =>
+      connector.id === 'metaMask' ||
+      connector.name.toLowerCase().includes('metamask')
+  )
 
   if (!isSDKLoaded) {
     return (
@@ -303,10 +359,38 @@ export default function App({ title: _title }: AppProps = { title: APP_NAME }) {
             Play Now
           </button>
 
+          <button
+            onClick={() => router.push('/history')}
+            className="w-full py-3.5 rounded-2xl font-semibold text-sm text-white/70 transition-all duration-300 glass hover:bg-white/[0.08] border border-white/5"
+          >
+            📊 Game History
+          </button>
+
           {!isConnected && (
             <p className="text-center text-[11px] text-white/25">
               Connect your wallet to join pools and compete
             </p>
+          )}
+
+          {!isConnected && !isInFarcaster && (
+            <div className="space-y-2">
+              {coinbaseConnector && (
+                <button
+                  onClick={() => connect({ connector: coinbaseConnector })}
+                  className="w-full py-3 rounded-2xl font-semibold text-sm text-white transition-all duration-300 bg-white/10 hover:bg-white/15 border border-white/10"
+                >
+                  Connect Coinbase Wallet
+                </button>
+              )}
+              {metaMaskConnector && (
+                <button
+                  onClick={() => connect({ connector: metaMaskConnector })}
+                  className="w-full py-3 rounded-2xl font-semibold text-sm text-white transition-all duration-300 bg-white/10 hover:bg-white/15 border border-white/10"
+                >
+                  Connect MetaMask
+                </button>
+              )}
+            </div>
           )}
         </motion.div>
 

@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '~/lib/db'
 
 /**
- * POST /api/game/submit-answer - Submit an answer to the current question.
+ * POST /api/game/submit-answer - Submit or update an answer to the current question.
+ *
+ * Players can change their answer until the question timer expires.
+ * The latest answer is always used for scoring.
  *
  * Body: { poolId: number, fid: number, questionId: number, answer: string, timeElapsed: number }
  */
@@ -30,26 +33,23 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Check if already answered this question
-    const existingAnswer = await prisma.answer.findUnique({
-      where: { playerId_questionId: { playerId: player.id, questionId } },
-    })
-
-    if (existingAnswer) {
-      return NextResponse.json(
-        { error: 'Already answered this question' },
-        { status: 400 }
-      )
-    }
-
-    // Save answer (scoring happens in the reveal phase via agent)
-    const savedAnswer = await prisma.answer.create({
-      data: {
+    // Upsert answer — allows changing answer before time runs out
+    const savedAnswer = await prisma.answer.upsert({
+      where: {
+        playerId_questionId: { playerId: player.id, questionId },
+      },
+      update: {
+        answer,
+        timeElapsed: Math.max(0, Math.min(timeElapsed || 5, 5)),
+        isCorrect: false, // Reset — will be scored during reveal
+        points: 0,
+      },
+      create: {
         playerId: player.id,
         questionId,
         answer,
         timeElapsed: Math.max(0, Math.min(timeElapsed || 5, 5)),
-        isCorrect: false, // Will be updated during reveal
+        isCorrect: false,
         points: 0,
       },
     })

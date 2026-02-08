@@ -2,9 +2,16 @@
  * Seed script to populate the KOL database with well-known Farcaster users.
  * Run: bun run scripts/seed-kols.ts
  */
-import { PrismaClient } from '@prisma/client'
+import { PrismaClient } from '../src/generated/prisma/client'
+import { PrismaPg } from '@prisma/adapter-pg'
 
-const prisma = new PrismaClient()
+const connectionString = process.env.DATABASE_URL
+if (!connectionString) {
+  throw new Error('DATABASE_URL is not set. Add it to .env')
+}
+
+const adapter = new PrismaPg({ connectionString })
+const prisma = new PrismaClient({ adapter })
 
 // Popular Farcaster KOLs - update with real FIDs and profiles
 const KOLS = [
@@ -29,16 +36,19 @@ async function main() {
   console.log('Seeding KOLs...')
 
   // Fetch profile info from Neynar if API key is available
+  const neynarKey = process.env.NEYNAR_API_KEY
+  const hasNeynar = neynarKey && neynarKey !== 'neynar-api-key'
+
   for (const kol of KOLS) {
     let pfpUrl: string | null = null
     let bio: string | null = null
 
-    if (process.env.NEYNAR_API_KEY) {
+    if (hasNeynar) {
       try {
         const res = await fetch(
           `https://api.neynar.com/v2/farcaster/user/bulk?fids=${kol.fid}`,
           {
-            headers: { 'x-api-key': process.env.NEYNAR_API_KEY! },
+            headers: { 'x-api-key': neynarKey! },
           }
         )
         const data = await res.json()
@@ -48,7 +58,7 @@ async function main() {
           bio = user.profile?.bio?.text || null
         }
       } catch (e) {
-        console.warn(`Could not fetch profile for ${kol.username}`)
+        console.warn(`  Could not fetch profile for ${kol.username}`)
       }
     }
 

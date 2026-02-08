@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '~/lib/db'
+import { toDecimalString } from '~/lib/utils'
 
 /**
  * GET /api/game/results?poolId=123 - Get final results for a completed game.
@@ -50,7 +51,7 @@ export async function GET(request: NextRequest) {
       username: player.username,
       pfpUrl: player.pfpUrl,
       score: player.score,
-      prize: (distributable * (prizeShares[i] || 0)).toFixed(6),
+      prize: toDecimalString(distributable * (prizeShares[i] || 0)),
       correctAnswers: player.answers.filter((a) => a.isCorrect).length,
       totalAnswers: player.answers.length,
     }))
@@ -62,6 +63,8 @@ export async function GET(request: NextRequest) {
         prizePool: pool.prizePool,
         status: pool.status,
         playerCount: pool.playerCount,
+        prizeTxHash: pool.prizeTxHash || null,
+        contractId: pool.contractId,
       },
       winners,
       allPlayers: pool.players.map((p) => ({

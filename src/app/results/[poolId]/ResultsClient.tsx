@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { motion } from 'motion/react'
 import { useMiniApp } from '@neynar/react'
 
@@ -21,6 +21,8 @@ interface ResultsData {
     prizePool: string
     status: string
     playerCount: number
+    prizeTxHash: string | null
+    contractId: number
   }
   winners: Winner[]
   allPlayers: Array<{
@@ -43,14 +45,59 @@ export default function ResultsClient({ poolId }: { poolId: number }) {
   const fid = context?.user?.fid ?? null
   const [data, setData] = useState<ResultsData | null>(null)
   const [loading, setLoading] = useState(true)
+  const [claiming, setClaiming] = useState(false)
+  const [claimError, setClaimError] = useState<string | null>(null)
+  const [txHash, setTxHash] = useState<string | null>(null)
 
-  useEffect(() => {
+  const fetchResults = useCallback(() => {
     fetch(`/api/game/results?poolId=${poolId}`)
       .then((res) => res.json())
-      .then(setData)
+      .then((result) => {
+        setData(result)
+        if (result.pool?.prizeTxHash) {
+          setTxHash(result.pool.prizeTxHash)
+        }
+      })
       .catch(console.error)
       .finally(() => setLoading(false))
   }, [poolId])
+
+  useEffect(() => {
+    fetchResults()
+  }, [fetchResults])
+
+  const isWinner = fid && data?.winners.some((w) => w.fid === fid) || false
+  const myWinnerEntry = data?.winners.find((w) => w.fid === fid)
+  const hasPrizePool = parseFloat(data?.pool.prizePool || '0') > 0
+
+  const handleClaim = async () => {
+    if (!fid || !data) return
+    setClaiming(true)
+    setClaimError(null)
+
+    try {
+      const res = await fetch('/api/game/claim-prize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ poolId, fid }),
+      })
+
+      const result = await res.json()
+
+      if (!res.ok) {
+        setClaimError(result.error || 'Failed to claim prize')
+        return
+      }
+
+      setTxHash(result.txHash)
+      // Refresh results to get updated prizeTxHash
+      fetchResults()
+    } catch (err) {
+      setClaimError('Network error. Please try again.')
+    } finally {
+      setClaiming(false)
+    }
+  }
 
   if (loading) {
     return (
@@ -69,6 +116,7 @@ export default function ResultsClient({ poolId }: { poolId: number }) {
   }
 
   const medals = ['🥇', '🥈', '🥉']
+  const explorerUrl = txHash ? `https://basescan.org/tx/${txHash}` : null
 
   return (
     <div className="min-h-screen bg-[#08080d] text-white relative overflow-hidden">
@@ -100,6 +148,109 @@ export default function ResultsClient({ poolId }: { poolId: number }) {
             </span>
           </div>
         </motion.div>
+
+        {/* Prize Distribution Banner */}
+        {hasPrizePool && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.15 }}
+            className="mb-6"
+          >
+            {txHash ? (
+              // Prizes distributed
+              <div className="glass rounded-2xl border border-emerald-500/20 overflow-hidden">
+                <div className="h-[2px] bg-gradient-to-r from-emerald-400 to-teal-400" />
+                <div className="p-4">
+                  <div className="flex items-center gap-3 mb-2">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-500/15 flex items-center justify-center text-lg">
+                      ✅
+                    </div>
+                    <div>
+                      <div className="text-sm font-bold text-emerald-300">Prizes Distributed</div>
+                      <div className="text-[10px] text-white/30">
+                        On-chain transaction confirmed
+                      </div>
+                    </div>
+                  </div>
+                  <a
+                    href={explorerUrl!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 mt-2 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 transition-colors"
+                  >
+                    <span className="text-[10px] text-white/40 font-mono truncate flex-1">
+                      {txHash.slice(0, 10)}...{txHash.slice(-8)}
+                    </span>
+                    <span className="text-[10px] text-violet-400 font-semibold flex-shrink-0">
+                      View on BaseScan →
+                    </span>
+                  </a>
+                </div>
+              </div>
+            ) : isWinner ? (
+              // Winner can claim
+              <div className="glass rounded-2xl border border-amber-500/20 overflow-hidden">
+                <div className="h-[2px] bg-gradient-to-r from-amber-400 to-orange-400" />
+                <div className="p-4">
+                  <div className="flex items-center gap-3 mb-3">
+                    <div className="w-10 h-10 rounded-xl bg-amber-500/15 flex items-center justify-center text-lg">
+                      💰
+                    </div>
+                    <div className="flex-1">
+                      <div className="text-sm font-bold text-amber-300">
+                        Claim Your Prize
+                      </div>
+                      <div className="text-[10px] text-white/30">
+                        You won{' '}
+                        <span className="text-emerald-400 font-bold">
+                          {myWinnerEntry?.prize} ETH
+                        </span>{' '}
+                        — claim to receive it on Base
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    onClick={handleClaim}
+                    disabled={claiming}
+                    className="w-full py-3 rounded-xl font-bold text-sm text-white transition-all
+                      bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400
+                      shadow-lg shadow-amber-500/20 active:scale-[0.98]
+                      disabled:opacity-50 disabled:cursor-not-allowed
+                      flex items-center justify-center gap-2"
+                  >
+                    {claiming ? (
+                      <>
+                        <div className="spinner h-4 w-4" />
+                        Distributing on-chain...
+                      </>
+                    ) : (
+                      <>💸 Claim Prize</>
+                    )}
+                  </button>
+                  {claimError && (
+                    <p className="text-red-400 text-[10px] mt-2 text-center">{claimError}</p>
+                  )}
+                </div>
+              </div>
+            ) : (
+              // Non-winner — show pending status
+              <div className="glass rounded-2xl border border-white/5 p-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center text-lg">
+                    ⏳
+                  </div>
+                  <div>
+                    <div className="text-sm font-semibold text-white/60">Prize Pending</div>
+                    <div className="text-[10px] text-white/30">
+                      Waiting for a winner to trigger on-chain distribution
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </motion.div>
+        )}
 
         {/* Winners podium */}
         <div className="space-y-3 mb-8">
@@ -193,17 +344,24 @@ export default function ResultsClient({ poolId }: { poolId: number }) {
           </div>
         )}
 
-        {/* Play again */}
+        {/* Actions */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.6 }}
+          className="space-y-3"
         >
           <a
             href="/pools"
             className="block w-full py-3.5 rounded-2xl font-bold text-white text-center transition-all duration-300 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 shadow-lg shadow-violet-600/20 active:scale-[0.98]"
           >
             Play Again
+          </a>
+          <a
+            href="/history"
+            className="block w-full py-3 rounded-2xl font-semibold text-sm text-white/60 text-center transition-all glass hover:bg-white/[0.08] border border-white/5"
+          >
+            View Game History
           </a>
         </motion.div>
       </div>

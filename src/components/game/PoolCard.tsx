@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
 
 interface PoolData {
@@ -19,6 +20,7 @@ interface PoolCardProps {
   index: number
   onJoin: (pool: PoolData) => void
   onView: (pool: PoolData) => void
+  hasJoined?: boolean
 }
 
 const CARD_GRADIENTS = [
@@ -37,12 +39,21 @@ const ACCENT_COLORS = [
   'from-amber-500 to-orange-500',
 ]
 
-export function PoolCard({ pool, index, onJoin, onView }: PoolCardProps) {
+export function PoolCard({ pool, index, onJoin, onView, hasJoined = false }: PoolCardProps) {
   const isOpen = pool.status === 'OPEN'
   const isFull = pool.playerCount >= pool.maxPlayers
-  const startsIn = getTimeUntil(pool.startTime)
+  const [now, setNow] = useState(() => Date.now())
+  const timeUntilMs = getTimeUntilMs(pool.startTime, now)
+  const startsIn = timeUntilMs && timeUntilMs > 0 ? formatTimeUntil(timeUntilMs) : null
   const gradientIdx = index % CARD_GRADIENTS.length
   const fillPercent = (pool.playerCount / pool.maxPlayers) * 100
+  const canJoin = isOpen && !isFull && (timeUntilMs === null || timeUntilMs > 0)
+
+  useEffect(() => {
+    if (!isOpen) return
+    const interval = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(interval)
+  }, [isOpen, pool.startTime])
 
   return (
     <motion.div
@@ -107,10 +118,12 @@ export function PoolCard({ pool, index, onJoin, onView }: PoolCardProps) {
               {pool.playerCount}/{pool.maxPlayers}
             </div>
           </div>
-          {isOpen && startsIn && (
+          {isOpen && (
             <div className="glass rounded-lg px-3 py-1.5 flex-1">
               <div className="text-[10px] text-white/35 mb-0.5">Starts in</div>
-              <div className="text-xs font-bold">{startsIn}</div>
+              <div className="text-xs font-bold">
+                {startsIn ?? 'Starting soon'}
+              </div>
             </div>
           )}
         </div>
@@ -153,7 +166,14 @@ export function PoolCard({ pool, index, onJoin, onView }: PoolCardProps) {
         )}
 
         {/* Action button */}
-        {isOpen && !isFull ? (
+        {hasJoined && pool.status !== 'COMPLETED' ? (
+          <button
+            onClick={() => onView(pool)}
+            className="w-full py-3 glass rounded-xl font-semibold text-sm text-white hover:bg-white/[0.08] transition-all active:scale-[0.98]"
+          >
+            Return to Game
+          </button>
+        ) : canJoin ? (
           <button
             onClick={() => onJoin(pool)}
             className={`
@@ -164,6 +184,13 @@ export function PoolCard({ pool, index, onJoin, onView }: PoolCardProps) {
             `}
           >
             Join Pool
+          </button>
+        ) : isOpen && !isFull ? (
+          <button
+            disabled
+            className="w-full py-3 bg-white/[0.03] rounded-xl font-semibold text-sm text-white/30 cursor-not-allowed"
+          >
+            Starting soon
           </button>
         ) : pool.status === 'STARTED' ? (
           <button
@@ -192,11 +219,16 @@ export function PoolCard({ pool, index, onJoin, onView }: PoolCardProps) {
   )
 }
 
-function getTimeUntil(dateStr: string): string | null {
-  const diff = new Date(dateStr).getTime() - Date.now()
-  if (diff <= 0) return null
-  const minutes = Math.floor(diff / 60000)
-  const seconds = Math.floor((diff % 60000) / 1000)
+function getTimeUntilMs(dateStr: string, nowMs: number): number | null {
+  const target = new Date(dateStr).getTime()
+  if (Number.isNaN(target)) return null
+  return target - nowMs
+}
+
+function formatTimeUntil(diffMs: number): string {
+  if (diffMs <= 0) return '0s'
+  const minutes = Math.floor(diffMs / 60000)
+  const seconds = Math.floor((diffMs % 60000) / 1000)
   if (minutes > 60) return `${Math.floor(minutes / 60)}h ${minutes % 60}m`
   if (minutes > 0) return `${minutes}m ${seconds}s`
   return `${seconds}s`

@@ -20,6 +20,19 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/**
+ * Converts a number to a fixed-point decimal string, avoiding JavaScript's
+ * scientific notation (e.g. "2e-8") which viem's parseEther rejects.
+ *
+ * @param value - The number to format
+ * @param decimals - Maximum decimal places (default 18 for ETH)
+ */
+export function toDecimalString(value: number, decimals = 18): string {
+  if (!Number.isFinite(value)) return '0';
+  // toFixed avoids scientific notation; strip trailing zeros
+  return value.toFixed(decimals).replace(/\.?0+$/, '') || '0';
+}
+
 export function getMiniAppEmbedMetadata(ogImageUrl?: string) {
   return {
     version: 'next',

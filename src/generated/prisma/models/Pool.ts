@@ -48,6 +48,7 @@ export type PoolMinAggregateOutputType = {
   maxPlayers: number | null
   playerCount: number | null
   status: $Enums.PoolStatus | null
+  prizeTxHash: string | null
   startTime: Date | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -61,6 +62,7 @@ export type PoolMaxAggregateOutputType = {
   maxPlayers: number | null
   playerCount: number | null
   status: $Enums.PoolStatus | null
+  prizeTxHash: string | null
   startTime: Date | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -74,6 +76,7 @@ export type PoolCountAggregateOutputType = {
   maxPlayers: number
   playerCount: number
   status: number
+  prizeTxHash: number
   startTime: number
   createdAt: number
   updatedAt: number
@@ -103,6 +106,7 @@ export type PoolMinAggregateInputType = {
   maxPlayers?: true
   playerCount?: true
   status?: true
+  prizeTxHash?: true
   startTime?: true
   createdAt?: true
   updatedAt?: true
@@ -116,6 +120,7 @@ export type PoolMaxAggregateInputType = {
   maxPlayers?: true
   playerCount?: true
   status?: true
+  prizeTxHash?: true
   startTime?: true
   createdAt?: true
   updatedAt?: true
@@ -129,6 +134,7 @@ export type PoolCountAggregateInputType = {
   maxPlayers?: true
   playerCount?: true
   status?: true
+  prizeTxHash?: true
   startTime?: true
   createdAt?: true
   updatedAt?: true
@@ -229,6 +235,7 @@ export type PoolGroupByOutputType = {
   maxPlayers: number
   playerCount: number
   status: $Enums.PoolStatus
+  prizeTxHash: string | null
   startTime: Date
   createdAt: Date
   updatedAt: Date
@@ -265,6 +272,7 @@ export type PoolWhereInput = {
   maxPlayers?: Prisma.IntFilter<"Pool"> | number
   playerCount?: Prisma.IntFilter<"Pool"> | number
   status?: Prisma.EnumPoolStatusFilter<"Pool"> | $Enums.PoolStatus
+  prizeTxHash?: Prisma.StringNullableFilter<"Pool"> | string | null
   startTime?: Prisma.DateTimeFilter<"Pool"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"Pool"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Pool"> | Date | string
@@ -280,6 +288,7 @@ export type PoolOrderByWithRelationInput = {
   maxPlayers?: Prisma.SortOrder
   playerCount?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  prizeTxHash?: Prisma.SortOrderInput | Prisma.SortOrder
   startTime?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -298,6 +307,7 @@ export type PoolWhereUniqueInput = Prisma.AtLeast<{
   maxPlayers?: Prisma.IntFilter<"Pool"> | number
   playerCount?: Prisma.IntFilter<"Pool"> | number
   status?: Prisma.EnumPoolStatusFilter<"Pool"> | $Enums.PoolStatus
+  prizeTxHash?: Prisma.StringNullableFilter<"Pool"> | string | null
   startTime?: Prisma.DateTimeFilter<"Pool"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"Pool"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Pool"> | Date | string
@@ -313,6 +323,7 @@ export type PoolOrderByWithAggregationInput = {
   maxPlayers?: Prisma.SortOrder
   playerCount?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  prizeTxHash?: Prisma.SortOrderInput | Prisma.SortOrder
   startTime?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -334,6 +345,7 @@ export type PoolScalarWhereWithAggregatesInput = {
   maxPlayers?: Prisma.IntWithAggregatesFilter<"Pool"> | number
   playerCount?: Prisma.IntWithAggregatesFilter<"Pool"> | number
   status?: Prisma.EnumPoolStatusWithAggregatesFilter<"Pool"> | $Enums.PoolStatus
+  prizeTxHash?: Prisma.StringNullableWithAggregatesFilter<"Pool"> | string | null
   startTime?: Prisma.DateTimeWithAggregatesFilter<"Pool"> | Date | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Pool"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Pool"> | Date | string
@@ -346,6 +358,7 @@ export type PoolCreateInput = {
   maxPlayers: number
   playerCount?: number
   status?: $Enums.PoolStatus
+  prizeTxHash?: string | null
   startTime: Date | string
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -361,6 +374,7 @@ export type PoolUncheckedCreateInput = {
   maxPlayers: number
   playerCount?: number
   status?: $Enums.PoolStatus
+  prizeTxHash?: string | null
   startTime: Date | string
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -375,6 +389,7 @@ export type PoolUpdateInput = {
   maxPlayers?: Prisma.IntFieldUpdateOperationsInput | number
   playerCount?: Prisma.IntFieldUpdateOperationsInput | number
   status?: Prisma.EnumPoolStatusFieldUpdateOperationsInput | $Enums.PoolStatus
+  prizeTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -390,6 +405,7 @@ export type PoolUncheckedUpdateInput = {
   maxPlayers?: Prisma.IntFieldUpdateOperationsInput | number
   playerCount?: Prisma.IntFieldUpdateOperationsInput | number
   status?: Prisma.EnumPoolStatusFieldUpdateOperationsInput | $Enums.PoolStatus
+  prizeTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -405,6 +421,7 @@ export type PoolCreateManyInput = {
   maxPlayers: number
   playerCount?: number
   status?: $Enums.PoolStatus
+  prizeTxHash?: string | null
   startTime: Date | string
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -417,6 +434,7 @@ export type PoolUpdateManyMutationInput = {
   maxPlayers?: Prisma.IntFieldUpdateOperationsInput | number
   playerCount?: Prisma.IntFieldUpdateOperationsInput | number
   status?: Prisma.EnumPoolStatusFieldUpdateOperationsInput | $Enums.PoolStatus
+  prizeTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -430,6 +448,7 @@ export type PoolUncheckedUpdateManyInput = {
   maxPlayers?: Prisma.IntFieldUpdateOperationsInput | number
   playerCount?: Prisma.IntFieldUpdateOperationsInput | number
   status?: Prisma.EnumPoolStatusFieldUpdateOperationsInput | $Enums.PoolStatus
+  prizeTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -443,6 +462,7 @@ export type PoolCountOrderByAggregateInput = {
   maxPlayers?: Prisma.SortOrder
   playerCount?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  prizeTxHash?: Prisma.SortOrder
   startTime?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -463,6 +483,7 @@ export type PoolMaxOrderByAggregateInput = {
   maxPlayers?: Prisma.SortOrder
   playerCount?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  prizeTxHash?: Prisma.SortOrder
   startTime?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -476,6 +497,7 @@ export type PoolMinOrderByAggregateInput = {
   maxPlayers?: Prisma.SortOrder
   playerCount?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  prizeTxHash?: Prisma.SortOrder
   startTime?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -507,6 +529,10 @@ export type StringFieldUpdateOperationsInput = {
 
 export type EnumPoolStatusFieldUpdateOperationsInput = {
   set?: $Enums.PoolStatus
+}
+
+export type NullableStringFieldUpdateOperationsInput = {
+  set?: string | null
 }
 
 export type DateTimeFieldUpdateOperationsInput = {
@@ -548,6 +574,7 @@ export type PoolCreateWithoutPlayersInput = {
   maxPlayers: number
   playerCount?: number
   status?: $Enums.PoolStatus
+  prizeTxHash?: string | null
   startTime: Date | string
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -562,6 +589,7 @@ export type PoolUncheckedCreateWithoutPlayersInput = {
   maxPlayers: number
   playerCount?: number
   status?: $Enums.PoolStatus
+  prizeTxHash?: string | null
   startTime: Date | string
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -591,6 +619,7 @@ export type PoolUpdateWithoutPlayersInput = {
   maxPlayers?: Prisma.IntFieldUpdateOperationsInput | number
   playerCount?: Prisma.IntFieldUpdateOperationsInput | number
   status?: Prisma.EnumPoolStatusFieldUpdateOperationsInput | $Enums.PoolStatus
+  prizeTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -605,6 +634,7 @@ export type PoolUncheckedUpdateWithoutPlayersInput = {
   maxPlayers?: Prisma.IntFieldUpdateOperationsInput | number
   playerCount?: Prisma.IntFieldUpdateOperationsInput | number
   status?: Prisma.EnumPoolStatusFieldUpdateOperationsInput | $Enums.PoolStatus
+  prizeTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -618,6 +648,7 @@ export type PoolCreateWithoutGameInput = {
   maxPlayers: number
   playerCount?: number
   status?: $Enums.PoolStatus
+  prizeTxHash?: string | null
   startTime: Date | string
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -632,6 +663,7 @@ export type PoolUncheckedCreateWithoutGameInput = {
   maxPlayers: number
   playerCount?: number
   status?: $Enums.PoolStatus
+  prizeTxHash?: string | null
   startTime: Date | string
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -661,6 +693,7 @@ export type PoolUpdateWithoutGameInput = {
   maxPlayers?: Prisma.IntFieldUpdateOperationsInput | number
   playerCount?: Prisma.IntFieldUpdateOperationsInput | number
   status?: Prisma.EnumPoolStatusFieldUpdateOperationsInput | $Enums.PoolStatus
+  prizeTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -675,6 +708,7 @@ export type PoolUncheckedUpdateWithoutGameInput = {
   maxPlayers?: Prisma.IntFieldUpdateOperationsInput | number
   playerCount?: Prisma.IntFieldUpdateOperationsInput | number
   status?: Prisma.EnumPoolStatusFieldUpdateOperationsInput | $Enums.PoolStatus
+  prizeTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -720,6 +754,7 @@ export type PoolSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   maxPlayers?: boolean
   playerCount?: boolean
   status?: boolean
+  prizeTxHash?: boolean
   startTime?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -736,6 +771,7 @@ export type PoolSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   maxPlayers?: boolean
   playerCount?: boolean
   status?: boolean
+  prizeTxHash?: boolean
   startTime?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -749,6 +785,7 @@ export type PoolSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   maxPlayers?: boolean
   playerCount?: boolean
   status?: boolean
+  prizeTxHash?: boolean
   startTime?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -762,12 +799,13 @@ export type PoolSelectScalar = {
   maxPlayers?: boolean
   playerCount?: boolean
   status?: boolean
+  prizeTxHash?: boolean
   startTime?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type PoolOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "contractId" | "entryFee" | "prizePool" | "maxPlayers" | "playerCount" | "status" | "startTime" | "createdAt" | "updatedAt", ExtArgs["result"]["pool"]>
+export type PoolOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "contractId" | "entryFee" | "prizePool" | "maxPlayers" | "playerCount" | "status" | "prizeTxHash" | "startTime" | "createdAt" | "updatedAt", ExtArgs["result"]["pool"]>
 export type PoolInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   players?: boolean | Prisma.Pool$playersArgs<ExtArgs>
   game?: boolean | Prisma.Pool$gameArgs<ExtArgs>
@@ -790,6 +828,7 @@ export type $PoolPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     maxPlayers: number
     playerCount: number
     status: $Enums.PoolStatus
+    prizeTxHash: string | null
     startTime: Date
     createdAt: Date
     updatedAt: Date
@@ -1225,6 +1264,7 @@ export interface PoolFieldRefs {
   readonly maxPlayers: Prisma.FieldRef<"Pool", 'Int'>
   readonly playerCount: Prisma.FieldRef<"Pool", 'Int'>
   readonly status: Prisma.FieldRef<"Pool", 'PoolStatus'>
+  readonly prizeTxHash: Prisma.FieldRef<"Pool", 'String'>
   readonly startTime: Prisma.FieldRef<"Pool", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"Pool", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Pool", 'DateTime'>

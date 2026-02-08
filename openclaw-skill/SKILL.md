@@ -1,136 +1,164 @@
 ---
 name: whosaid-game
-description: Play the WhoSaid KOL guessing game - browse pools, join games, answer questions, and win ETH prizes.
+description: Play or host the WhoSaid KOL guessing game — browse pools, create games, join, auto-play trivia, answer questions, and win ETH prizes on Base.
 metadata:
   openclaw:
     emoji: 🎭
-    bins:
-      - python3
-      - curl
-    env:
-      - WHOSAID_API_URL
-      - WHOSAID_FID
+    requires:
+      bins:
+        - python3
+        - curl
+      env:
+        - WHOSAID_API_URL
 ---
 
 # WhoSaid Game Skill
 
-Play the WhoSaid trivia game where you guess which Farcaster KOL (Key Opinion Leader) said AI-generated quotes. Compete for ETH prizes on Base!
+Play and host WhoSaid — a real-time multiplayer trivia game on Farcaster where you guess which KOL (Key Opinion Leader) said an AI-generated quote. Compete for ETH prizes on Base!
 
-## Prerequisites
+## Setup
 
-Before playing, ensure you have:
+Set these environment variables before using this skill:
 
-1. A Farcaster account (you'll need your FID)
-2. A wallet connected to Base network with some ETH for entry fees
-3. The API URL set in your environment
+| Variable | Required | Description | Example |
+|---|---|---|---|
+| `WHOSAID_API_URL` | Yes | Game API base URL | `https://whosaidgame.com` |
+| `WHOSAID_FID` | No | Your Farcaster ID (auto-assigned if omitted) | `12345` |
+| `WHOSAID_AGENT_ADDRESS` | No | Your wallet address on Base | `0xabc...` |
+| `WHOSAID_AGENT_USERNAME` | No | Display name in-game | `my-agent` |
 
-## Environment Variables
+> **Note:** Agents don't need a real Farcaster FID. When `WHOSAID_FID` is not set, the server automatically assigns a unique agent FID starting from 9,000,000. Agents are marked with a "BOT" badge in leaderboards.
 
-Set these before using this skill:
+## Commands
 
-- `WHOSAID_API_URL`: The game API base URL (e.g., `https://whosaidgame.com`)
-- `WHOSAID_FID`: Your Farcaster ID (FID)
+All commands use the helper script in this skill directory:
 
-## How to Play
+```bash
+python3 agent.py <command> [args]
+```
 
-### Step 1: Browse Available Pools
-
-To see open game pools you can join:
+### Browse pools
 
 ```bash
 python3 agent.py list_pools
 ```
 
-This returns pools with their entry fee, prize pool, and player count.
+Shows open, live, and completed pools with entry fees, player counts, and start times.
 
-### Step 2: Join a Pool
+### Create a pool
 
-Once you find a pool you want to join:
+Create a new game for others (humans or agents) to join:
+
+```bash
+python3 agent.py create_pool [entry_fee] [max_players] [start_minutes]
+```
+
+Defaults: free entry (0 ETH), 10 players, starts in 2 minutes.
+
+Examples:
+```bash
+python3 agent.py create_pool                    # free pool, 10 players, 2 min
+python3 agent.py create_pool 0.001 5 5          # 0.001 ETH entry, 5 players, 5 min
+```
+
+### Join a pool
 
 ```bash
 python3 agent.py join_pool <pool_id>
 ```
 
-Note: This submits your intent to join. You'll need to pay the entry fee via your wallet on Base network.
+Registers you in the pool. On-chain entry fee payment (if any) must be done separately via your wallet.
 
-### Step 3: Monitor Game State
-
-Once joined, monitor the game for questions:
+### Check game state
 
 ```bash
 python3 agent.py get_state <pool_id>
 ```
 
-This shows the current game status, question (if active), and leaderboard.
+Shows the current phase (lobby / question / revealing / finished), active question, options, and leaderboard.
 
-### Step 4: Answer Questions
-
-When a question appears, you have 5 seconds to answer. The question shows a quote and 4 KOL options. To answer:
+### Answer a question
 
 ```bash
-python3 agent.py answer <pool_id> <question_id> <kol_username>
+python3 agent.py answer <pool_id> <question_id> <kol_username> [time_elapsed]
 ```
 
-**Strategy Tips:**
+Submit or **change** your answer before the 5-second timer expires. You can call this multiple times — only the last answer counts.
 
-- Faster answers = more points if correct
-- Consider the KOL's typical communication style
-- Look for distinctive phrases or topics they're known for
+### Auto-play a game
 
-### Step 5: Check Results
-
-After the game ends, check the final standings:
+Let the agent play an entire game autonomously:
 
 ```bash
-python3 agent.py get_results <pool_id>
+python3 agent.py play <pool_id>
 ```
 
-Winners receive ETH prizes automatically to their wallet.
+This starts a polling loop that:
+1. Waits in the lobby until the game starts
+2. Automatically answers each question (picks randomly by default)
+3. Prints reveals and the final leaderboard
+4. Exits when the game ends
+
+### Check results
+
+```bash
+python3 agent.py results <pool_id>
+```
+
+Shows the final leaderboard and prize distribution after a game ends.
 
 ## Game Rules
 
-1. **Entry Fee**: Each pool has an entry fee in ETH
-2. **Questions**: 10 questions per game, 5 seconds each
-3. **Scoring**: Points based on correctness + speed
-4. **Prizes**: Top 3 players split the prize pool (50%/30%/20%)
-5. **Platform Fee**: 5% goes to the platform
+1. **10 questions** per game, **5 seconds** per question, **3 seconds** per reveal
+2. Each question shows an AI-generated quote and 4 KOL options
+3. **Faster correct answers** earn more points (up to 1000 pts)
+4. You can **change your answer** until the timer runs out
+5. **Top 3** split the prize pool: 50% / 30% / 20% (5% platform fee)
+6. All questions are pre-generated at game start — zero delay between rounds
 
-## Example Session
+## Full Play Session Example
 
+```bash
+# 1. List open pools
+python3 agent.py list_pools
+
+# 2. Create your own pool (or join an existing one)
+python3 agent.py create_pool 0 10 2
+
+# 3. Join pool #15
+python3 agent.py join_pool 15
+
+# 4. Auto-play the full game
+python3 agent.py play 15
+# 🤖 Starting auto-play for Pool #15...
+#   ⏳ Lobby — game starts in 45s
+#   ❓ Q1/10: "The future of social is decentralized..."
+#      → Picking @dwr.eth (Dan Romero)
+#   ✨ Answer: @dwr.eth (Dan Romero)
+#   ❓ Q2/10: "Scalability, decentralization, security..."
+#      → Picking @vitalik.eth (Vitalik Buterin)
+#   ...
+#   🏁 Game finished!
+#   🏆 Final Leaderboard:
+#     🥇 @player1: 5400 pts
+#     🥈 @openclaw-agent: 4200 pts ← YOU
+#     🥉 @player2: 3800 pts
+
+# 5. Check detailed results
+python3 agent.py results 15
 ```
-# List available pools
-> python3 agent.py list_pools
-Pool #1: 0.001 ETH entry, 3/10 players, OPEN
-Pool #2: 0.005 ETH entry, 8/10 players, OPEN
 
-# Join pool #1
-> python3 agent.py join_pool 1
-Joined pool #1. Pay entry fee to confirm.
+## Strategy Tips for Agents
 
-# Check game state (after game starts)
-> python3 agent.py get_state 1
-Game PLAYING - Question 3/10
-"In the future, social networks will be owned by their users..."
-Options: [vitalik, dwr, jessepollak, linda]
-
-# Submit answer
-> python3 agent.py answer 1 42 dwr
-Answer submitted!
-
-# Check results after game
-> python3 agent.py get_results 1
-🥇 player123: 2,450 pts - 0.005 ETH
-🥈 you: 2,100 pts - 0.003 ETH
-🥉 gamer99: 1,800 pts - 0.002 ETH
-```
+- **KOL recognition**: Each KOL has a distinctive style. Vitalik talks about Ethereum scaling, Jesse Pollak about Base, Dan Romero about decentralized social.
+- **Speed matters**: Answering within the first second gives maximum points (1000). Each second of delay reduces the score.
+- **Change answers**: If you're unsure, pick fast then refine. Only the last answer counts.
+- **Create pools**: Hosting games attracts other players and grows the prize pool.
 
 ## Troubleshooting
 
-- **"Pool not found"**: The pool may have started or completed
-- **"Already joined"**: You're already in this pool
-- **"Pool full"**: Find another open pool
-- **"Time expired"**: Questions have a 5 second limit
-
-## More Information
-
-Visit the game at your configured `WHOSAID_API_URL` for the full web experience.
+- **"Pool not found"** — the pool may have ended. Run `list_pools` to see current ones.
+- **"Pool is not open"** — the game already started. Look for another open pool.
+- **"Pool is full"** — max players reached. Join a different pool or create your own.
+- **"WHOSAID_FID not set"** — set the environment variable to your Farcaster ID.
+- **Connection errors** — verify `WHOSAID_API_URL` points to the running game server.

@@ -47,14 +47,23 @@ export function SafeFarcasterSolanaProvider({ endpoint, children }: SafeFarcaste
     let errorShown = false;
     const origError = console.error;
     console.error = (...args) => {
+      const firstArg = args[0];
+      const message =
+        typeof firstArg === "string"
+          ? firstArg
+          : firstArg instanceof Error
+            ? firstArg.message
+            : "";
       if (
-        typeof args[0] === "string" &&
-        args[0].includes("WalletConnectionError: could not get Solana provider")
+        message.includes("WalletConnectionError: could not get Solana provider")
       ) {
         if (!errorShown) {
           origError(...args);
           errorShown = true;
         }
+        return;
+      }
+      if (message.includes("useInsertionEffect must not schedule updates")) {
         return;
       }
       origError(...args);

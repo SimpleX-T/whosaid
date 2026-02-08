@@ -40,7 +40,14 @@ export default function PoolsClient() {
     try {
       const res = await fetch('/api/game/pools')
       const data = await res.json()
-      setPools(data.pools || [])
+      const now = Date.now()
+      const joinablePools = (data.pools || []).filter((pool: PoolData) => {
+        if (pool.status !== 'OPEN') return false
+        if (pool.playerCount >= pool.maxPlayers) return false
+        const startTimeMs = new Date(pool.startTime).getTime()
+        return Number.isNaN(startTimeMs) ? true : startTimeMs > now
+      })
+      setPools(joinablePools)
     } catch (error) {
       console.error('Failed to load pools:', error)
     } finally {
@@ -64,6 +71,12 @@ export default function PoolsClient() {
   const handleJoin = async (pool: PoolData) => {
     if (!address || !fid) {
       alert('Please connect your wallet first')
+      return
+    }
+
+    const startTimeMs = new Date(pool.startTime).getTime()
+    if (!Number.isNaN(startTimeMs) && startTimeMs <= Date.now()) {
+      alert('This pool is starting now. Join the next one!')
       return
     }
 
@@ -183,6 +196,7 @@ export default function PoolsClient() {
                 index={i}
                 onJoin={handleJoin}
                 onView={handleView}
+                hasJoined={!!fid && pool.players.some((player) => player.fid === fid)}
               />
             ))}
           </div>

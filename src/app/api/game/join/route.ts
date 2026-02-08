@@ -1,19 +1,50 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '~/lib/db'
+import { toDecimalString } from '~/lib/utils'
+
+/**
+ * Agent FIDs start at this value and auto-increment.
+ * Real Farcaster FIDs are < 1,000,000 currently, so this avoids collisions.
+ */
+const AGENT_FID_BASE = 9_000_000
 
 /**
  * POST /api/game/join - Register a player in a pool after they join on-chain.
  *
- * Body: { poolId: number, fid: number, address: string, username?: string, pfpUrl?: string }
+ * Body: { poolId: number, fid?: number, address: string, username?: string, pfpUrl?: string, isAgent?: boolean }
+ *
+ * For agent players:
+ *   - Set isAgent: true
+ *   - fid is optional; if omitted, a unique agent FID is auto-assigned
+ *   - address can be a placeholder (e.g. 0x0...)
  */
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
-    const { poolId, fid, address, username, pfpUrl } = body
+    let { poolId, fid, address, username, pfpUrl, isAgent } = body
 
-    if (!poolId || !fid || !address) {
+    if (!poolId || !address) {
       return NextResponse.json(
-        { error: 'Missing required fields: poolId, fid, address' },
+        { error: 'Missing required fields: poolId, address' },
+        { status: 400 }
+      )
+    }
+
+    isAgent = Boolean(isAgent)
+
+    // Auto-assign FID for agents that don't provide one
+    if (!fid && isAgent) {
+      const maxAgentPlayer = await prisma.player.findFirst({
+        where: { fid: { gte: AGENT_FID_BASE } },
+        orderBy: { fid: 'desc' },
+        select: { fid: true },
+      })
+      fid = maxAgentPlayer ? maxAgentPlayer.fid + 1 : AGENT_FID_BASE
+    }
+
+    if (!fid) {
+      return NextResponse.json(
+        { error: 'Missing fid (required for human players)' },
         { status: 400 }
       )
     }
@@ -47,8 +78,9 @@ export async function POST(request: NextRequest) {
         poolId,
         fid,
         address: address.toLowerCase(),
-        username,
+        username: username || (isAgent ? `agent-${fid}` : null),
         pfpUrl,
+        isAgent,
       },
     })
 
@@ -60,7 +92,7 @@ export async function POST(request: NextRequest) {
       where: { id: poolId },
       data: {
         playerCount: { increment: 1 },
-        prizePool: (currentPrize + entryFeeNum).toString(),
+        prizePool: toDecimalString(currentPrize + entryFeeNum),
       },
     })
 
@@ -70,6 +102,7 @@ export async function POST(request: NextRequest) {
         id: player.id,
         fid: player.fid,
         username: player.username,
+        isAgent: player.isAgent,
       },
     })
   } catch (error) {

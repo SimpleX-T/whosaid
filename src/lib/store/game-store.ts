@@ -21,6 +21,7 @@ export interface LeaderboardEntry {
   username: string | null
   score: number
   pfpUrl: string | null
+  isAgent?: boolean
 }
 
 export interface RevealData {

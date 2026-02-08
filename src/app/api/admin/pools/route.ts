@@ -38,9 +38,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (maxPlayers < 2 || maxPlayers > 100) {
+    if (maxPlayers < 1 || maxPlayers > 100) {
       return NextResponse.json(
-        { error: "Max players must be between 2 and 100" },
+        { error: "Max players must be between 1 and 100" },
         { status: 400 },
       );
     }
@@ -82,6 +82,156 @@ export async function POST(request: NextRequest) {
     console.error("[Admin Pools] Create error:", error);
     return NextResponse.json(
       { error: "Failed to create pool" },
+      { status: 500 },
+    );
+  }
+}
+
+/**
+ * DELETE /api/admin/pools - End (force-finish) a pool and its game
+ *
+ * Body: { id: number }
+ */
+export async function DELETE(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const { id } = body;
+
+    if (!id) {
+      return NextResponse.json(
+        { error: "Missing pool id" },
+        { status: 400 },
+      );
+    }
+
+    const pool = await prisma.pool.findUnique({
+      where: { id: Number(id) },
+      include: { game: true },
+    });
+
+    if (!pool) {
+      return NextResponse.json(
+        { error: "Pool not found" },
+        { status: 404 },
+      );
+    }
+
+    if (pool.status === "COMPLETED") {
+      return NextResponse.json(
+        { error: "Pool is already completed" },
+        { status: 400 },
+      );
+    }
+
+    // Mark pool as COMPLETED
+    await prisma.pool.update({
+      where: { id: pool.id },
+      data: { status: "COMPLETED" },
+    });
+
+    // Mark game as FINISHED if it exists
+    if (pool.game) {
+      await prisma.game.update({
+        where: { id: pool.game.id },
+        data: { status: "FINISHED" },
+      });
+    }
+
+    return NextResponse.json({
+      message: `Pool #${pool.id} ended successfully`,
+    });
+  } catch (error) {
+    console.error("[Admin Pools] Delete/End error:", error);
+    return NextResponse.json(
+      { error: "Failed to end pool" },
+      { status: 500 },
+    );
+  }
+}
+
+/**
+ * PATCH /api/admin/pools - Update an existing pool
+ */
+export async function PATCH(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const { id, entryFee, maxPlayers, startTime } = body;
+
+    if (!id) {
+      return NextResponse.json(
+        { error: "Missing pool id" },
+        { status: 400 },
+      );
+    }
+
+    const pool = await prisma.pool.findUnique({
+      where: { id: Number(id) },
+    });
+
+    if (!pool) {
+      return NextResponse.json(
+        { error: "Pool not found" },
+        { status: 404 },
+      );
+    }
+
+    if (pool.status !== "OPEN") {
+      return NextResponse.json(
+        { error: "Only OPEN pools can be edited" },
+        { status: 400 },
+      );
+    }
+
+    if (typeof maxPlayers === "number") {
+      if (maxPlayers < 1 || maxPlayers > 100) {
+        return NextResponse.json(
+          { error: "Max players must be between 1 and 100" },
+          { status: 400 },
+        );
+      }
+    }
+
+    if (typeof entryFee !== "string" || entryFee.trim().length === 0) {
+      return NextResponse.json(
+        { error: "Entry fee is required" },
+        { status: 400 },
+      );
+    }
+
+    let parsedStartTime: Date | null = null;
+    if (typeof startTime === "string") {
+      parsedStartTime = new Date(startTime);
+      if (Number.isNaN(parsedStartTime.getTime())) {
+        return NextResponse.json(
+          { error: "Invalid start time" },
+          { status: 400 },
+        );
+      }
+      if (parsedStartTime.getTime() <= Date.now()) {
+        return NextResponse.json(
+          { error: "Start time must be in the future" },
+          { status: 400 },
+        );
+      }
+    }
+
+    const updatedPool = await prisma.pool.update({
+      where: { id: pool.id },
+      data: {
+        entryFee: entryFee.toString(),
+        maxPlayers: typeof maxPlayers === "number" ? maxPlayers : pool.maxPlayers,
+        ...(parsedStartTime ? { startTime: parsedStartTime } : {}),
+      },
+    });
+
+    return NextResponse.json({
+      pool: updatedPool,
+      message: "Pool updated successfully",
+    });
+  } catch (error) {
+    console.error("[Admin Pools] Update error:", error);
+    return NextResponse.json(
+      { error: "Failed to update pool" },
       { status: 500 },
     );
   }

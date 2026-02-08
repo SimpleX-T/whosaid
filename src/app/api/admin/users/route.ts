@@ -43,6 +43,7 @@ export async function GET() {
         fid: player.fid,
         username: player.username,
         pfpUrl: player.pfpUrl,
+        isAgent: player.isAgent,
         gamesPlayed: stats?._count?.poolId || 0,
         totalWins: Math.floor(completedGames / 3), // Simplified estimate
         totalEarnings: "0.00", // Would need to track prize distributions

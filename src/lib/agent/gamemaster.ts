@@ -7,15 +7,26 @@ import { QuestionGenerator } from './question-generator'
 import { AnswerMatcher, calculatePoints } from './answer-matcher'
 import { KOL_GAME_POOL_ABI } from '~/lib/contracts/abi'
 
+/** How long players have to answer each question (seconds) */
+export const QUESTION_TIME_LIMIT = 15
+
+/** How long the reveal screen is shown before the next question (seconds) */
+export const REVEAL_DURATION = 3
+
+/** Total cycle per question = QUESTION_TIME_LIMIT + REVEAL_DURATION */
+export const QUESTION_CYCLE = QUESTION_TIME_LIMIT + REVEAL_DURATION
+
 /**
  * GameMasterAgent is the autonomous agent that:
  * - Creates pools on a schedule
  * - Starts games when pools are ready
  * - Generates questions using AI
- * - Broadcasts questions in real-time
  * - Scores answers
  * - Distributes prizes via smart contract
  * - Posts updates to Farcaster
+ *
+ * The game loop is driven by client polling /api/game/state.
+ * Each poll call can trigger state transitions based on elapsed time.
  */
 export class GameMasterAgent {
   private questionGenerator: QuestionGenerator
@@ -152,57 +163,92 @@ export class GameMasterAgent {
   }
 
   /**
-   * Start pools whose start time has passed or that are full.
+   * Start pools whose start time has passed.
+   * Pre-generates ALL questions so there is zero delay between rounds.
    */
-  private async startReadyPools(): Promise<number> {
+  async startReadyPools(): Promise<number> {
     const readyPools = await prisma.pool.findMany({
       where: {
         status: 'OPEN',
-        OR: [
-          { startTime: { lte: new Date() } },
-          // Don't start if less than 2 players
-        ],
+        startTime: { lte: new Date() },
       },
-      include: { players: true },
+      include: { players: true, game: { include: { questions: true } } },
     })
 
     let started = 0
     for (const pool of readyPools) {
-      if (pool.playerCount < 2) {
-        // Extend the start time if not enough players
-        if (pool.startTime <= new Date()) {
-          await prisma.pool.update({
-            where: { id: pool.id },
-            data: {
-              startTime: new Date(Date.now() + 5 * 60 * 1000), // Extend 5 min
-            },
-          })
-        }
-        continue
-      }
+      const totalQuestions = 10
+      let game = pool.game
 
-      // Start the game
+      // Start the pool
       await prisma.pool.update({
         where: { id: pool.id },
         data: { status: 'STARTED' },
       })
 
-      // Create game record
-      await prisma.game.create({
-        data: {
-          poolId: pool.id,
-          status: 'PLAYING',
-          currentQuestion: 0,
-          totalQuestions: 10,
-        },
-      })
+      if (game) {
+        // Game already exists — ensure it's PLAYING
+        if (game.status !== 'PLAYING') {
+          await prisma.game.update({
+            where: { id: game.id },
+            data: { status: 'PLAYING', currentQuestion: totalQuestions },
+          })
+        }
+      } else {
+        // Create game record
+        game = await prisma.game.create({
+          data: {
+            poolId: pool.id,
+            status: 'PLAYING',
+            currentQuestion: totalQuestions,
+            totalQuestions,
+          },
+          include: { questions: true },
+        })
+      }
 
-      // Broadcast game start
-      const pusher = getPusherServer()
-      await pusher.trigger(`pool-${pool.id}`, 'game-started', {
-        poolId: pool.id,
-        totalQuestions: 10,
-      })
+      // Pre-generate all questions if they don't exist yet
+      const existingCount = game.questions?.length ?? 0
+      if (existingCount < totalQuestions) {
+        console.log(`[Agent] Pre-generating ${totalQuestions - existingCount} questions for game ${game.id}...`)
+
+        for (let i = existingCount + 1; i <= totalQuestions; i++) {
+          const difficulty = i <= 3 ? 'easy' : i <= 7 ? 'medium' : 'hard'
+          try {
+            const generated = await this.questionGenerator.generate(difficulty)
+            await prisma.question.create({
+              data: {
+                gameId: game.id,
+                questionNumber: i,
+                text: generated.text,
+                correctAnswer: generated.correctAnswer,
+                correctKOLFid: generated.correctKOL.fid,
+                options: generated.options as object[],
+                difficulty,
+              },
+            })
+          } catch (error) {
+            const msg = error instanceof Error ? error.message : 'Unknown'
+            console.error(`[Agent] Failed to generate question ${i}:`, msg)
+            this.lastError = msg
+            break
+          }
+        }
+
+        this.lastError = null
+        console.log(`[Agent] All questions pre-generated for game ${game.id}`)
+      }
+
+      // Broadcast game start (optional, no-op if Pusher not configured)
+      try {
+        const pusher = getPusherServer()
+        await pusher.trigger(`pool-${pool.id}`, 'game-started', {
+          poolId: pool.id,
+          totalQuestions,
+        })
+      } catch {
+        // Pusher not configured, game still works via polling
+      }
 
       started++
     }
@@ -210,86 +256,53 @@ export class GameMasterAgent {
     return started
   }
 
+  /** Last error encountered during question generation (surfaced to clients) */
+  lastError: string | null = null
+
   /**
-   * Progress active games by generating the next question.
+   * Check active games and finish ones where all question cycles have elapsed.
+   * Questions are pre-generated at game start, so this only handles cleanup.
    */
-  private async progressActiveGames(): Promise<number> {
+  async progressActiveGames(): Promise<number> {
     const activeGames = await prisma.game.findMany({
-      where: { status: 'PLAYING' },
+      where: { status: { in: ['PLAYING', 'WAITING'] } },
       include: {
-        pool: { include: { players: true } },
-        questions: { orderBy: { questionNumber: 'desc' }, take: 1 },
+        pool: true,
+        questions: { orderBy: { questionNumber: 'asc' }, take: 1 },
       },
     })
 
     let progressed = 0
 
     for (const game of activeGames) {
-      const lastQuestion = game.questions[0]
+      // Upgrade WAITING games to PLAYING
+      if (game.status === 'WAITING') {
+        await prisma.game.update({
+          where: { id: game.id },
+          data: { status: 'PLAYING' },
+        })
+        if (game.pool.status === 'OPEN') {
+          await prisma.pool.update({
+            where: { id: game.pool.id },
+            data: { status: 'STARTED' },
+          })
+        }
+      }
 
-      // Check if we need to generate the next question
-      // Generate if: no questions yet, OR last question was asked more than 8 seconds ago
-      const shouldGenerate =
-        !lastQuestion ||
-        Date.now() - lastQuestion.createdAt.getTime() > 8000
+      const firstQuestion = game.questions[0]
+      if (!firstQuestion) continue
 
-      if (!shouldGenerate) continue
+      // Check if all question cycles have elapsed
+      const gameStartTime = firstQuestion.createdAt.getTime()
+      const totalGameDuration = game.totalQuestions * QUESTION_CYCLE * 1000
+      const elapsed = Date.now() - gameStartTime
 
-      // Check if game is complete
-      if (game.currentQuestion >= game.totalQuestions) {
+      if (elapsed >= totalGameDuration) {
         await prisma.game.update({
           where: { id: game.id },
           data: { status: 'FINISHED' },
         })
-        continue
-      }
-
-      // Generate next question
-      const nextQuestionNumber = game.currentQuestion + 1
-      const difficulty =
-        nextQuestionNumber <= 3 ? 'easy' : nextQuestionNumber <= 7 ? 'medium' : 'hard'
-
-      try {
-        const generated = await this.questionGenerator.generate(difficulty)
-
-        // Save question to database
-        const question = await prisma.question.create({
-          data: {
-            gameId: game.id,
-            questionNumber: nextQuestionNumber,
-            text: generated.text,
-            correctAnswer: generated.correctAnswer,
-            correctKOLFid: generated.correctKOL.fid,
-            options: generated.options as object[],
-            difficulty,
-          },
-        })
-
-        // Update game progress
-        await prisma.game.update({
-          where: { id: game.id },
-          data: { currentQuestion: nextQuestionNumber },
-        })
-
-        // Broadcast question to all players (without correct answer!)
-        const pusher = getPusherServer()
-        await pusher.trigger(`pool-${game.poolId}`, 'question', {
-          questionId: question.id,
-          questionNumber: nextQuestionNumber,
-          totalQuestions: game.totalQuestions,
-          text: generated.text,
-          options: generated.options,
-          timeLimit: 5,
-        })
-
-        // Schedule reveal after 6 seconds
-        setTimeout(async () => {
-          await this.revealAnswer(game.poolId, question.id, generated.correctAnswer, generated.correctKOL)
-        }, 6000)
-
         progressed++
-      } catch (error) {
-        console.error(`[Agent] Error generating question for game ${game.id}:`, error)
       }
     }
 
@@ -298,8 +311,9 @@ export class GameMasterAgent {
 
   /**
    * Reveal the correct answer and update scores.
+   * Called by /api/game/state when elapsed time exceeds QUESTION_TIME_LIMIT.
    */
-  private async revealAnswer(
+  async revealAnswer(
     poolId: number,
     questionId: number,
     correctAnswer: string,
@@ -311,22 +325,28 @@ export class GameMasterAgent {
       include: { player: true },
     })
 
-    // Score each answer
+    // Score each answer (always re-score since answers can be changed)
     for (const answer of answers) {
       const isCorrect = this.answerMatcher.isCorrect(answer.answer, correctAnswer)
-      const points = isCorrect ? calculatePoints(5 - answer.timeElapsed) : 0
+      const points = isCorrect ? calculatePoints(QUESTION_TIME_LIMIT - answer.timeElapsed) : 0
 
-      await prisma.answer.update({
-        where: { id: answer.id },
-        data: { isCorrect, points },
-      })
+      // Only update if score changed (avoid double-incrementing)
+      if (answer.isCorrect !== isCorrect || answer.points !== points) {
+        const oldPoints = answer.points
 
-      // Update player score
-      if (isCorrect) {
-        await prisma.player.update({
-          where: { id: answer.playerId },
-          data: { score: { increment: points } },
+        await prisma.answer.update({
+          where: { id: answer.id },
+          data: { isCorrect, points },
         })
+
+        // Adjust player score by the delta
+        const delta = points - oldPoints
+        if (delta !== 0) {
+          await prisma.player.update({
+            where: { id: answer.playerId },
+            data: { score: { increment: delta } },
+          })
+        }
       }
     }
 
@@ -336,19 +356,32 @@ export class GameMasterAgent {
       orderBy: { score: 'desc' },
     })
 
-    // Broadcast reveal
-    const pusher = getPusherServer()
-    await pusher.trigger(`pool-${poolId}`, 'reveal', {
-      questionId,
-      correctAnswer,
-      correctKOL,
-      leaderboard: players.map((p) => ({
-        fid: p.fid,
-        username: p.username,
-        score: p.score,
-        pfpUrl: p.pfpUrl,
-      })),
-    })
+    // Broadcast reveal (optional)
+    try {
+      const pusher = getPusherServer()
+      await pusher.trigger(`pool-${poolId}`, 'reveal', {
+        questionId,
+        correctAnswer,
+        correctKOL,
+        leaderboard: players.map((p) => ({
+          fid: p.fid,
+          username: p.username,
+          score: p.score,
+          pfpUrl: p.pfpUrl,
+          isAgent: p.isAgent,
+        })),
+      })
+    } catch {
+      // Pusher not configured
+    }
+
+    return players.map((p) => ({
+      fid: p.fid,
+      username: p.username,
+      score: p.score,
+      pfpUrl: p.pfpUrl,
+      isAgent: p.isAgent,
+    }))
   }
 
   /**
@@ -388,7 +421,7 @@ export class GameMasterAgent {
       const platformAmount = (prizePoolWei * 5n) / 100n
       const distributable = prizePoolWei - platformAmount
 
-      const prizeShares = [50n, 30n, 20n] // Adjusted for case when < 3 players
+      const prizeShares = [50n, 30n, 20n]
       const prizes: bigint[] = []
       const winnerAddresses: `0x${string}`[] = []
 
@@ -413,22 +446,26 @@ export class GameMasterAgent {
 
         await publicClient.waitForTransactionReceipt({ hash })
 
-        // Update pool status
+        // Update pool status and store tx hash
         await prisma.pool.update({
           where: { id: pool.id },
-          data: { status: 'COMPLETED' },
+          data: { status: 'COMPLETED', prizeTxHash: hash },
         })
 
-        // Broadcast results
-        const pusher = getPusherServer()
-        await pusher.trigger(`pool-${pool.id}`, 'game-ended', {
-          winners: top3.map((p, i) => ({
-            fid: p.fid,
-            username: p.username,
-            score: p.score,
-            prize: formatEther(prizes[i]),
-          })),
-        })
+        // Broadcast results (optional)
+        try {
+          const pusher = getPusherServer()
+          await pusher.trigger(`pool-${pool.id}`, 'game-ended', {
+            winners: top3.map((p, i) => ({
+              fid: p.fid,
+              username: p.username,
+              score: p.score,
+              prize: formatEther(prizes[i]),
+            })),
+          })
+        } catch {
+          // Pusher not configured
+        }
 
         // Post to Farcaster
         const winnerText = top3
@@ -449,6 +486,75 @@ export class GameMasterAgent {
     }
 
     return distributed
+  }
+
+  /**
+   * Distribute prizes for a specific pool.
+   * Called by /api/game/claim-prize when a winner triggers distribution.
+   * Returns the transaction hash on success.
+   */
+  async distributePrizesForPool(poolId: number): Promise<string> {
+    const pool = await prisma.pool.findUnique({
+      where: { id: poolId },
+      include: {
+        players: { orderBy: { score: 'desc' } },
+        game: true,
+      },
+    })
+
+    if (!pool) throw new Error('Pool not found')
+    if (pool.prizeTxHash) return pool.prizeTxHash // Already distributed
+
+    // Game must be FINISHED or pool must be COMPLETED
+    if (pool.game?.status !== 'FINISHED' && pool.status !== 'COMPLETED') {
+      throw new Error('Game is not finished yet')
+    }
+
+    if (pool.players.length === 0) throw new Error('No players in pool')
+
+    const prizePoolWei = parseEther(pool.prizePool || '0')
+    if (prizePoolWei === 0n) {
+      // Free game, mark as completed
+      await prisma.pool.update({
+        where: { id: pool.id },
+        data: { status: 'COMPLETED' },
+      })
+      throw new Error('No prize pool to distribute (free game)')
+    }
+
+    const top3 = pool.players.slice(0, Math.min(3, pool.players.length))
+    const platformAmount = (prizePoolWei * 5n) / 100n
+    const distributable = prizePoolWei - platformAmount
+
+    const prizeShares = [50n, 30n, 20n]
+    const prizes: bigint[] = []
+    const winnerAddresses: `0x${string}`[] = []
+
+    for (let i = 0; i < top3.length; i++) {
+      const share = prizeShares[i] || 0n
+      const prize = (distributable * share) / 100n
+      prizes.push(prize)
+      winnerAddresses.push(top3[i].address as `0x${string}`)
+    }
+
+    const walletClient = this.getWalletClient()
+    const publicClient = this.getPublicClient()
+
+    const hash = await walletClient.writeContract({
+      address: this.contractAddress,
+      abi: KOL_GAME_POOL_ABI,
+      functionName: 'distributePrizes',
+      args: [BigInt(pool.contractId), winnerAddresses, prizes],
+    })
+
+    await publicClient.waitForTransactionReceipt({ hash })
+
+    await prisma.pool.update({
+      where: { id: pool.id },
+      data: { status: 'COMPLETED', prizeTxHash: hash },
+    })
+
+    return hash
   }
 
   /**

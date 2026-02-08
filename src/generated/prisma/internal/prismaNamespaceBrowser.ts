@@ -83,6 +83,7 @@ export const PoolScalarFieldEnum = {
   maxPlayers: 'maxPlayers',
   playerCount: 'playerCount',
   status: 'status',
+  prizeTxHash: 'prizeTxHash',
   startTime: 'startTime',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -98,7 +99,8 @@ export const PlayerScalarFieldEnum = {
   address: 'address',
   username: 'username',
   pfpUrl: 'pfpUrl',
-  score: 'score'
+  score: 'score',
+  isAgent: 'isAgent'
 } as const
 
 export type PlayerScalarFieldEnum = (typeof PlayerScalarFieldEnum)[keyof typeof PlayerScalarFieldEnum]

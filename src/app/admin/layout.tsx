@@ -10,6 +10,7 @@ import {
   Settings,
   ChevronLeft,
 } from "lucide-react";
+import { Bricolage_Grotesque, Press_Start_2P } from "next/font/google";
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -23,13 +24,26 @@ const navItems = [
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 
+const bricolage = Bricolage_Grotesque({
+  subsets: ["latin"],
+  variable: "--font-bricolage",
+});
+
+const pressStart = Press_Start_2P({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-pressstart",
+});
+
 export default function AdminLayout({ children }: AdminLayoutProps) {
   const pathname = usePathname();
 
   return (
-    <div className="min-h-screen bg-[#08080d] text-white flex">
+    <div
+      className={`${bricolage.variable} ${pressStart.variable} min-h-screen bg-[#08080d] text-white flex font-bricolage`}
+    >
       {/* Sidebar */}
-      <aside className="w-64 border-r border-white/5 bg-[#0a0a12] flex flex-col">
+      <aside className="w-64 border-r border-white/5 bg-gradient-to-b from-[#0b0b16] via-[#0a0a12] to-[#090910] flex flex-col">
         {/* Logo */}
         <div className="p-5 border-b border-white/5">
           <Link
@@ -37,21 +51,23 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
             className="flex items-center gap-2 text-white/60 hover:text-white transition-colors"
           >
             <ChevronLeft className="w-4 h-4" />
-            <span className="text-xs">Back to Game</span>
+            <span className="text-[10px] font-pressstart">Back to Game</span>
           </Link>
           <div className="flex items-center gap-3 mt-4">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-600 to-purple-600 flex items-center justify-center">
+            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-violet-600 to-purple-600 flex items-center justify-center shadow-[0_0_20px_rgba(139,92,246,0.35)]">
               <span className="text-lg">🎭</span>
             </div>
             <div>
-              <h1 className="font-bold text-sm">WhoSaid</h1>
-              <p className="text-[10px] text-white/40">Admin Panel</p>
+              <h1 className="font-pressstart text-[11px]">WhoSaid</h1>
+              <p className="text-[10px] text-white/40 uppercase tracking-[0.2em]">
+                Admin Panel
+              </p>
             </div>
           </div>
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 p-4 space-y-1">
+        <nav className="flex-1 p-4 space-y-2">
           {navItems.map((item) => {
             const isActive =
               pathname === item.href ||
@@ -67,15 +83,17 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                   transition-all duration-200
                   ${
                     isActive
-                      ? "bg-gradient-to-r from-violet-600/20 to-purple-600/10 text-white border border-violet-500/20"
-                      : "text-white/50 hover:text-white hover:bg-white/5"
+                      ? "bg-gradient-to-r from-violet-600/25 to-purple-600/10 text-white border border-violet-400/30 shadow-[0_0_18px_rgba(139,92,246,0.25)]"
+                      : "text-white/60 hover:text-white hover:bg-white/5"
                   }
                 `}
               >
                 <Icon
-                  className={`w-4 h-4 ${isActive ? "text-violet-400" : ""}`}
+                  className={`w-4 h-4 ${isActive ? "text-violet-300" : ""}`}
                 />
-                {item.label}
+                <span className="font-pressstart text-[10px]">
+                  {item.label}
+                </span>
               </Link>
             );
           })}
@@ -83,12 +101,14 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
 
         {/* Footer */}
         <div className="p-4 border-t border-white/5">
-          <div className="glass rounded-xl p-3">
+          <div className="rounded-xl p-3 border border-emerald-500/20 bg-emerald-500/5">
             <div className="flex items-center gap-2 mb-2">
               <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="text-xs text-white/50">Agent Status</span>
+              <span className="text-[10px] text-white/50 font-pressstart">
+                Agent Status
+              </span>
             </div>
-            <p className="text-xs text-emerald-400 font-medium">Running</p>
+            <p className="text-xs text-emerald-300 font-medium">Running</p>
           </div>
         </div>
       </aside>

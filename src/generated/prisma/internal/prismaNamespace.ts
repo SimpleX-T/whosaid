@@ -900,6 +900,7 @@ export const PoolScalarFieldEnum = {
   maxPlayers: 'maxPlayers',
   playerCount: 'playerCount',
   status: 'status',
+  prizeTxHash: 'prizeTxHash',
   startTime: 'startTime',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -915,7 +916,8 @@ export const PlayerScalarFieldEnum = {
   address: 'address',
   username: 'username',
   pfpUrl: 'pfpUrl',
-  score: 'score'
+  score: 'score',
+  isAgent: 'isAgent'
 } as const
 
 export type PlayerScalarFieldEnum = (typeof PlayerScalarFieldEnum)[keyof typeof PlayerScalarFieldEnum]
@@ -1079,6 +1081,13 @@ export type ListDateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaM
 
 
 /**
+ * Reference to a field of type 'Boolean'
+ */
+export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
+    
+
+
+/**
  * Reference to a field of type 'GameStatus'
  */
 export type EnumGameStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'GameStatus'>
@@ -1117,13 +1126,6 @@ export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, '
  * Reference to a field of type 'Float[]'
  */
 export type ListFloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float[]'>
-    
-
-
-/**
- * Reference to a field of type 'Boolean'
- */
-export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
     
 
 /**

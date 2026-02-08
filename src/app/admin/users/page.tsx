@@ -9,6 +9,7 @@ interface User {
   fid: number;
   username: string;
   pfpUrl: string | null;
+  isAgent: boolean;
   gamesPlayed: number;
   totalWins: number;
   totalEarnings: string;
@@ -56,8 +57,12 @@ export default function AdminUsersPage() {
       {/* Header */}
       <div className="flex justify-between items-center mb-8">
         <div>
-          <h1 className="text-2xl font-black mb-1">Users</h1>
-          <p className="text-white/40 text-sm">{users.length} total players</p>
+          <h1 className="text-xl font-pressstart mb-2">Players</h1>
+          <p className="text-[10px] font-pressstart uppercase tracking-[0.2em] text-white/40">
+            {users.length} total &middot;{" "}
+            {users.filter((u) => !u.isAgent).length} human &middot;{" "}
+            {users.filter((u) => u.isAgent).length} agents
+          </p>
         </div>
       </div>
 
@@ -106,8 +111,13 @@ export default function AdminUsersPage() {
                   </div>
                 )}
                 <div>
-                  <div className="font-semibold">
+                  <div className="font-semibold flex items-center gap-1.5">
                     @{user.username || "anonymous"}
+                    {user.isAgent && (
+                      <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-400 border border-cyan-500/20 font-bold">
+                        BOT
+                      </span>
+                    )}
                   </div>
                   <div className="text-xs text-white/30">FID: {user.fid}</div>
                 </div>
@@ -116,21 +126,27 @@ export default function AdminUsersPage() {
               <div className="grid grid-cols-3 gap-3">
                 <div className="text-center p-3 rounded-xl bg-white/5">
                   <div className="text-lg font-bold">{user.gamesPlayed}</div>
-                  <div className="text-[10px] text-white/40">Games</div>
+                  <div className="text-[10px] font-pressstart uppercase tracking-[0.18em] text-white/40">
+                    Games
+                  </div>
                 </div>
                 <div className="text-center p-3 rounded-xl bg-white/5">
                   <div className="text-lg font-bold flex items-center justify-center gap-1">
                     <Trophy className="w-3 h-3 text-amber-400" />
                     {user.totalWins}
                   </div>
-                  <div className="text-[10px] text-white/40">Wins</div>
+                  <div className="text-[10px] font-pressstart uppercase tracking-[0.18em] text-white/40">
+                    Wins
+                  </div>
                 </div>
                 <div className="text-center p-3 rounded-xl bg-white/5">
                   <div className="text-lg font-bold flex items-center justify-center gap-1">
                     <Wallet className="w-3 h-3 text-emerald-400" />
                     {user.totalEarnings}
                   </div>
-                  <div className="text-[10px] text-white/40">ETH</div>
+                  <div className="text-[10px] font-pressstart uppercase tracking-[0.18em] text-white/40">
+                    ETH
+                  </div>
                 </div>
               </div>
             </motion.div>

@@ -1,236 +1,367 @@
 #!/usr/bin/env python3
 """
-WhoSaid Game Agent - OpenClaw Skill Helper
+WhoSaid Game Agent — OpenClaw Skill Helper
 
-This script provides CLI commands for AI agents to interact with the WhoSaid game API.
+This script lets AI agents interact with the WhoSaid KOL trivia game.
+Agents can browse pools, create pools, join games, answer questions
+autonomously, and check results.
+
+API endpoints used:
+  GET  /api/game/pools               — list pools
+  POST /api/game/join                — join a pool
+  GET  /api/game/state?poolId=ID     — game driver (returns phase + data)
+  POST /api/game/submit-answer       — submit or update an answer
+  GET  /api/game/results?poolId=ID   — final results
+  POST /api/admin/pools              — create a new pool (agent-created)
 """
 
 import os
 import sys
 import json
+import time
+import random
 import urllib.request
 import urllib.error
-from datetime import datetime
 
-# Configuration
-API_URL = os.environ.get('WHOSAID_API_URL', 'http://localhost:3000')
-FID = os.environ.get('WHOSAID_FID', '')
+# ── Configuration ──────────────────────────────────────────────────────
+API_URL = os.environ.get("WHOSAID_API_URL", "http://localhost:3000")
+FID = os.environ.get("WHOSAID_FID", "")
+AGENT_ADDRESS = os.environ.get("WHOSAID_AGENT_ADDRESS", "0x0000000000000000000000000000000000000000")
+AGENT_USERNAME = os.environ.get("WHOSAID_AGENT_USERNAME", "openclaw-agent")
+
+POLL_INTERVAL = 2          # seconds between polls during a game
+QUESTION_TIME_LIMIT = 5    # must match server constant
+
+# Auto-assigned FID when WHOSAID_FID is not set (populated by join_pool)
+_ASSIGNED_FID = None
 
 
-def make_request(endpoint: str, method: str = 'GET', data: dict = None) -> dict:
-    """Make an HTTP request to the WhoSaid API."""
-    url = f"{API_URL}/api/game/{endpoint}"
-    headers = {'Content-Type': 'application/json'}
+def get_fid():
+    """Return the effective FID: env var > auto-assigned > None."""
+    if FID:
+        return int(FID)
+    if _ASSIGNED_FID:
+        return int(_ASSIGNED_FID)
+    return None
+
+
+# ── HTTP helper ────────────────────────────────────────────────────────
+def api(endpoint, method="GET", data=None):
+    """Make a request to the WhoSaid API and return parsed JSON."""
+    url = f"{API_URL}/api/{endpoint}"
+    headers = {"Content-Type": "application/json"}
 
     try:
-        if data:
-            req = urllib.request.Request(
-                url,
-                data=json.dumps(data).encode('utf-8'),
-                headers=headers,
-                method=method
-            )
-        else:
-            req = urllib.request.Request(url, headers=headers, method=method)
-
-        with urllib.request.urlopen(req, timeout=10) as response:
-            return json.loads(response.read().decode('utf-8'))
+        body = json.dumps(data).encode() if data else None
+        req = urllib.request.Request(url, data=body, headers=headers, method=method)
+        with urllib.request.urlopen(req, timeout=15) as res:
+            return json.loads(res.read().decode())
     except urllib.error.HTTPError as e:
-        error_body = e.read().decode('utf-8') if e.fp else ''
+        raw = e.read().decode() if e.fp else ""
         try:
-            error_json = json.loads(error_body)
-            return {'error': error_json.get('error', str(e))}
-        except:
-            return {'error': str(e)}
+            return {"error": json.loads(raw).get("error", str(e))}
+        except Exception:
+            return {"error": raw or str(e)}
     except urllib.error.URLError as e:
-        return {'error': f'Connection failed: {e.reason}'}
+        return {"error": f"Connection failed: {e.reason}"}
     except Exception as e:
-        return {'error': str(e)}
+        return {"error": str(e)}
 
 
-def list_pools():
-    """List all available game pools."""
-    result = make_request('pools')
+# ── Commands ───────────────────────────────────────────────────────────
 
-    if 'error' in result:
-        print(f"Error: {result['error']}")
+def cmd_list_pools():
+    """List all game pools."""
+    res = api("game/pools")
+    if "error" in res:
+        print(f"Error: {res['error']}")
         return
 
-    pools = result.get('pools', [])
-
+    pools = res.get("pools", [])
     if not pools:
-        print("No pools available. Check back soon!")
+        print("No pools available right now.")
         return
 
-    print("\n🎮 Available Pools:\n")
-    print(f"{'ID':<6} {'Status':<10} {'Players':<12} {'Entry Fee':<12} {'Prize Pool':<12}")
-    print("-" * 54)
+    open_pools = [p for p in pools if p["status"] == "OPEN"]
+    live_pools = [p for p in pools if p["status"] == "STARTED"]
+    done_pools = [p for p in pools if p["status"] == "COMPLETED"]
 
-    for pool in pools:
-        status_emoji = "🟢" if pool['status'] == 'OPEN' else "⚡" if pool['status'] == 'STARTED' else "✅"
-        print(f"{pool['id']:<6} {status_emoji} {pool['status']:<8} {pool['playerCount']}/{pool['maxPlayers']:<10} {pool['entryFee']} ETH     {pool['prizePool']} ETH")
+    def print_pools(label: str, plist: list):
+        if not plist:
+            return
+        print(f"\n{label}:")
+        for p in plist:
+            players = f"{p['playerCount']}/{p['maxPlayers']}"
+            start = p.get("startTime", "")[:19].replace("T", " ")
+            print(f"  Pool #{p['id']:>3}  {p['status']:<10} {players:<8} entry={p['entryFee']} ETH  prize={p['prizePool']} ETH  start={start}")
 
+    print_pools("🟢 Open Pools (joinable)", open_pools)
+    print_pools("⚡ Live Pools", live_pools)
+    print_pools("✅ Completed Pools", done_pools)
     print()
 
 
-def join_pool(pool_id: str):
-    """Join a game pool."""
-    if not FID:
-        print("Error: WHOSAID_FID environment variable not set")
-        return
-
-    result = make_request('join', 'POST', {
-        'poolId': int(pool_id),
-        'fid': int(FID)
+def cmd_create_pool(entry_fee: str = "0", max_players: str = "10", start_minutes: str = "2"):
+    """Create a new pool via the admin API."""
+    res = api("admin/pools", "POST", {
+        "entryFee": entry_fee,
+        "maxPlayers": int(max_players),
+        "startMinutes": int(start_minutes),
     })
+    if "error" in res:
+        print(f"Error: {res['error']}")
+        return
+    pool = res.get("pool", {})
+    print(f"✅ Pool #{pool.get('id')} created!")
+    print(f"   Entry fee : {pool.get('entryFee', entry_fee)} ETH")
+    print(f"   Max players: {pool.get('maxPlayers', max_players)}")
+    print(f"   Starts in  : {start_minutes} minutes")
 
-    if 'error' in result:
-        print(f"Error: {result['error']}")
+
+def cmd_join_pool(pool_id: str):
+    """Join a pool as an agent player."""
+    data = {
+        "poolId": int(pool_id),
+        "address": AGENT_ADDRESS,
+        "username": AGENT_USERNAME,
+        "isAgent": True,
+    }
+    # FID is optional for agents — server auto-assigns if omitted
+    if FID:
+        data["fid"] = int(FID)
+
+    res = api("game/join", "POST", data)
+    if "error" in res:
+        print(f"Error: {res['error']}")
+        return
+    player = res.get("player", {})
+    assigned_fid = player.get("fid", FID or "auto")
+    print(f"✅ Joined Pool #{pool_id} as @{AGENT_USERNAME} (FID: {assigned_fid}, agent)")
+    # Store the assigned FID for subsequent commands
+    if not FID and player.get("fid"):
+        global _ASSIGNED_FID
+        _ASSIGNED_FID = player["fid"]
+
+
+def cmd_get_state(pool_id: str):
+    """Get the current game state (single poll)."""
+    res = api(f"game/state?poolId={pool_id}")
+    if "error" in res and not res.get("gamePhase"):
+        print(f"Error: {res['error']}")
         return
 
-    print(f"✅ Successfully registered for Pool #{pool_id}")
-    print(f"💰 Entry fee: {result.get('entryFee', 'N/A')} ETH")
-    print(f"📝 Pay the entry fee via your wallet on Base network to confirm your spot.")
+    pool = res.get("pool", {})
+    phase = res.get("gamePhase", "unknown")
+    countdown = res.get("countdown")
+    question = res.get("question")
+    reveal = res.get("reveal")
+    leaderboard = res.get("leaderboard", [])
 
+    print(f"\n🎮 Pool #{pool_id}  status={pool.get('status')}  phase={phase}")
+    print(f"   Players: {pool.get('playerCount',0)}/{pool.get('maxPlayers',0)}  Prize: {pool.get('prizePool','0')} ETH")
 
-def get_state(pool_id: str):
-    """Get the current game state for a pool."""
-    result = make_request(f'state?poolId={pool_id}')
+    if countdown and countdown > 0:
+        print(f"   ⏱  Starts in {countdown}s")
 
-    if 'error' in result:
-        print(f"Error: {result['error']}")
-        return
+    if phase == "question" and question:
+        remaining = question.get("remainingTime", "?")
+        print(f"\n   ❓ Q{question['questionNumber']}/{question['totalQuestions']} ({remaining}s left)")
+        print(f'   "{question["text"]}"')
+        for i, opt in enumerate(question.get("options", [])):
+            print(f"     {i+1}. @{opt['username']} ({opt['displayName']})")
+        print(f"   Question ID: {question['id']}")
 
-    pool = result.get('pool', {})
-    game = result.get('game')
-    leaderboard = result.get('leaderboard', [])
-
-    print(f"\n🎮 Pool #{pool_id} Status\n")
-    print(f"Status: {pool.get('status', 'Unknown')}")
-    print(f"Players: {pool.get('playerCount', 0)}/{pool.get('maxPlayers', 0)}")
-    print(f"Prize Pool: {pool.get('prizePool', '0')} ETH")
-
-    if game:
-        print(f"\n📋 Game State:")
-        print(f"Status: {game.get('status', 'Unknown')}")
-        print(f"Question: {game.get('currentQuestion', 0)}/{game.get('totalQuestions', 10)}")
-
-        question = game.get('latestQuestion')
-        if question and game.get('status') == 'PLAYING':
-            print(f"\n❓ Current Question (#{question.get('questionNumber', 0)}):")
-            print(f'"{question.get("text", "")}"')
-            print(f"\nOptions:")
-            options = question.get('options', [])
-            for i, opt in enumerate(options):
-                print(f"  {i+1}. {opt.get('username', opt)} (@{opt.get('displayName', '')})")
-            print(f"\nQuestion ID: {question.get('id', 'N/A')}")
+    if phase == "revealing" and reveal:
+        kol = reveal.get("correctKOL", {})
+        print(f"\n   ✨ Reveal Q{reveal['questionNumber']}/{reveal['totalQuestions']}")
+        print(f"   Correct: @{reveal.get('correctAnswer')} ({kol.get('displayName','')})")
 
     if leaderboard:
-        print(f"\n🏆 Leaderboard:")
-        for i, player in enumerate(leaderboard[:5]):
-            medal = ['🥇', '🥈', '🥉', '4.', '5.'][i]
-            print(f"  {medal} @{player.get('username', 'anon')}: {player.get('score', 0)} pts")
+        print(f"\n   🏆 Leaderboard:")
+        medals = ["🥇", "🥈", "🥉", "4.", "5."]
+        for i, p in enumerate(leaderboard[:5]):
+            m = medals[i] if i < len(medals) else f"{i+1}."
+            print(f"     {m} @{p.get('username','anon')} — {p.get('score',0)} pts")
+
+    if res.get("error"):
+        print(f"\n   ⚠  Server note: {res['error']}")
 
     print()
 
 
-def submit_answer(pool_id: str, question_id: str, answer: str):
-    """Submit an answer to a question."""
-    if not FID:
-        print("Error: WHOSAID_FID environment variable not set")
+def cmd_answer(pool_id: str, question_id: str, kol_username: str, time_elapsed: str = "2.0"):
+    """Submit (or change) an answer."""
+    fid = get_fid()
+    if not fid:
+        print("Error: No FID available. Set WHOSAID_FID or join a pool first.")
         return
 
-    result = make_request('submit-answer', 'POST', {
-        'poolId': int(pool_id),
-        'fid': int(FID),
-        'questionId': int(question_id),
-        'answer': answer,
-        'timeElapsed': 2.5  # Simulated response time
+    res = api("game/submit-answer", "POST", {
+        "poolId": int(pool_id),
+        "fid": fid,
+        "questionId": int(question_id),
+        "answer": kol_username,
+        "timeElapsed": float(time_elapsed),
     })
+    if "error" in res:
+        print(f"Error: {res['error']}")
+        return
+    print(f"✅ Answer submitted: @{kol_username}")
 
-    if 'error' in result:
-        print(f"Error: {result['error']}")
+
+def cmd_results(pool_id: str):
+    """Get final results for a finished game."""
+    res = api(f"game/results?poolId={pool_id}")
+    if "error" in res:
+        print(f"Error: {res['error']}")
         return
 
-    print(f"✅ Answer submitted: {answer}")
-    print("⏳ Wait for the reveal to see if you're correct!")
-
-
-def get_results(pool_id: str):
-    """Get the final results for a completed game."""
-    result = make_request(f'results?poolId={pool_id}')
-
-    if 'error' in result:
-        print(f"Error: {result['error']}")
-        return
-
-    winners = result.get('winners', [])
-
-    print(f"\n🏆 Pool #{pool_id} Final Results\n")
-
+    winners = res.get("winners", [])
     if not winners:
-        print("No results available yet. The game may still be in progress.")
+        print("No results yet — game may still be in progress.")
         return
 
-    for i, winner in enumerate(winners):
-        medal = ['🥇', '🥈', '🥉'][i] if i < 3 else f'{i+1}.'
-        prize = winner.get('prize', '0')
-        print(f"{medal} @{winner.get('username', 'anon')}: {winner.get('score', 0)} pts - {prize} ETH")
-
+    print(f"\n🏆 Pool #{pool_id} — Final Results\n")
+    for i, w in enumerate(winners):
+        medal = ["🥇", "🥈", "🥉"][i] if i < 3 else f"{i+1}."
+        print(f"  {medal} @{w.get('username','anon')}: {w.get('score',0)} pts — {w.get('prize','0')} ETH")
     print()
+
+
+def cmd_play(pool_id: str):
+    """
+    Autonomous game loop.
+
+    Polls the game state every 2 seconds and:
+    - Waits in lobby until game starts
+    - Automatically picks an answer for each question
+    - Prints reveals and final results
+
+    Strategy: picks a random option (can be improved with KOL knowledge).
+    """
+    fid = get_fid()
+    if not fid:
+        print("Error: No FID available. Set WHOSAID_FID or join a pool first.")
+        return
+
+    print(f"🤖 Starting auto-play for Pool #{pool_id} (FID: {fid})...")
+    answered_questions = set()
+    last_phase = ""
+
+    while True:
+        res = api(f"game/state?poolId={pool_id}")
+        if "error" in res and not res.get("gamePhase"):
+            print(f"  ⚠  {res['error']}")
+            time.sleep(POLL_INTERVAL)
+            continue
+
+        phase = res.get("gamePhase", "lobby")
+        pool = res.get("pool", {})
+
+        # Phase transition announcements
+        if phase != last_phase:
+            if phase == "lobby":
+                countdown = res.get("countdown")
+                if countdown and countdown > 0:
+                    print(f"  ⏳ Lobby — game starts in {countdown}s")
+                else:
+                    print(f"  ⏳ Lobby — waiting for game to start...")
+            elif phase == "finished":
+                print(f"\n  🏁 Game finished!")
+                break
+            last_phase = phase
+
+        # ── QUESTION PHASE ────────────────────────────────
+        if phase == "question":
+            q = res.get("question")
+            if q and q["id"] not in answered_questions:
+                options = q.get("options", [])
+                if options:
+                    pick = random.choice(options)
+                    remaining = q.get("remainingTime", QUESTION_TIME_LIMIT)
+                    elapsed = max(0.5, QUESTION_TIME_LIMIT - remaining + 0.5)
+
+                    print(f"\n  ❓ Q{q['questionNumber']}/{q['totalQuestions']}: \"{q['text'][:80]}...\"")
+                    print(f"     → Picking @{pick['username']} ({pick['displayName']})")
+
+                    api("game/submit-answer", "POST", {
+                        "poolId": int(pool_id),
+                        "fid": fid,
+                        "questionId": q["id"],
+                        "answer": pick["username"],
+                        "timeElapsed": round(elapsed, 1),
+                    })
+                    answered_questions.add(q["id"])
+
+        # ── REVEAL PHASE ──────────────────────────────────
+        if phase == "revealing":
+            reveal = res.get("reveal")
+            if reveal:
+                kol = reveal.get("correctKOL", {})
+                correct = reveal.get("correctAnswer", "")
+                print(f"  ✨ Answer: @{correct} ({kol.get('displayName','')})")
+
+        time.sleep(POLL_INTERVAL)
+
+    # Print final results
+    leaderboard = res.get("leaderboard", [])
+    if leaderboard:
+        print(f"\n  🏆 Final Leaderboard:")
+        medals = ["🥇", "🥈", "🥉"]
+        for i, p in enumerate(leaderboard[:5]):
+            m = medals[i] if i < len(medals) else f"  {i+1}."
+            me = " ← YOU" if p.get("fid") == fid else ""
+            print(f"    {m} @{p.get('username','anon')}: {p.get('score',0)} pts{me}")
+    print()
+
+
+# ── CLI dispatch ───────────────────────────────────────────────────────
+
+COMMANDS = {
+    "list_pools": (cmd_list_pools, 0, "List all game pools"),
+    "create_pool": (cmd_create_pool, 0, "Create a pool [entry_fee] [max_players] [start_minutes]"),
+    "join_pool": (cmd_join_pool, 1, "Join a pool <pool_id>"),
+    "get_state": (cmd_get_state, 1, "Get current game state <pool_id>"),
+    "answer": (cmd_answer, 3, "Submit answer <pool_id> <question_id> <kol_username> [time_elapsed]"),
+    "results": (cmd_results, 1, "Get final results <pool_id>"),
+    "play": (cmd_play, 1, "Auto-play a game <pool_id>"),
+}
 
 
 def print_help():
-    """Print usage information."""
-    print("""
-🎭 WhoSaid Game Agent
-
-Usage: python3 agent.py <command> [arguments]
-
-Commands:
-  list_pools              List all available game pools
-  join_pool <pool_id>     Join a specific pool
-  get_state <pool_id>     Get current game state and question
-  answer <pool_id> <question_id> <kol_username>
-                          Submit an answer to a question
-  get_results <pool_id>   Get final results for a completed game
-
-Environment Variables:
-  WHOSAID_API_URL         API base URL (default: http://localhost:3000)
-  WHOSAID_FID             Your Farcaster ID (required for joining/answering)
-
-Examples:
-  python3 agent.py list_pools
-  python3 agent.py join_pool 1
-  python3 agent.py get_state 1
-  python3 agent.py answer 1 42 vitalik
-  python3 agent.py get_results 1
-""")
+    print("\n🎭 WhoSaid Game Agent — OpenClaw Skill\n")
+    print("Usage: python3 agent.py <command> [args...]\n")
+    print("Commands:")
+    for name, (_, _, desc) in COMMANDS.items():
+        print(f"  {name:<16} {desc}")
+    print(f"\nEnvironment:")
+    print(f"  WHOSAID_API_URL        = {API_URL}")
+    print(f"  WHOSAID_FID            = {FID or '(auto-assigned on join)'}")
+    print(f"  WHOSAID_AGENT_ADDRESS  = {AGENT_ADDRESS}")
+    print(f"  WHOSAID_AGENT_USERNAME = {AGENT_USERNAME}")
+    print()
 
 
 def main():
-    if len(sys.argv) < 2:
+    if len(sys.argv) < 2 or sys.argv[1] in ("help", "-h", "--help"):
         print_help()
         return
 
-    command = sys.argv[1].lower()
-
-    if command == 'list_pools':
-        list_pools()
-    elif command == 'join_pool' and len(sys.argv) >= 3:
-        join_pool(sys.argv[2])
-    elif command == 'get_state' and len(sys.argv) >= 3:
-        get_state(sys.argv[2])
-    elif command == 'answer' and len(sys.argv) >= 5:
-        submit_answer(sys.argv[2], sys.argv[3], sys.argv[4])
-    elif command == 'get_results' and len(sys.argv) >= 3:
-        get_results(sys.argv[2])
-    elif command in ['help', '-h', '--help']:
+    cmd_name = sys.argv[1].lower()
+    if cmd_name not in COMMANDS:
+        print(f"Unknown command: {cmd_name}")
         print_help()
-    else:
-        print(f"Unknown command or missing arguments: {command}")
+        return
+
+    fn, min_args, _ = COMMANDS[cmd_name]
+    args = sys.argv[2:]
+    if len(args) < min_args:
+        print(f"Not enough arguments for '{cmd_name}'. Expected at least {min_args}.")
         print_help()
+        return
+
+    fn(*args)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

@@ -48,6 +48,7 @@ export type PlayerMinAggregateOutputType = {
   username: string | null
   pfpUrl: string | null
   score: number | null
+  isAgent: boolean | null
 }
 
 export type PlayerMaxAggregateOutputType = {
@@ -58,6 +59,7 @@ export type PlayerMaxAggregateOutputType = {
   username: string | null
   pfpUrl: string | null
   score: number | null
+  isAgent: boolean | null
 }
 
 export type PlayerCountAggregateOutputType = {
@@ -68,6 +70,7 @@ export type PlayerCountAggregateOutputType = {
   username: number
   pfpUrl: number
   score: number
+  isAgent: number
   _all: number
 }
 
@@ -94,6 +97,7 @@ export type PlayerMinAggregateInputType = {
   username?: true
   pfpUrl?: true
   score?: true
+  isAgent?: true
 }
 
 export type PlayerMaxAggregateInputType = {
@@ -104,6 +108,7 @@ export type PlayerMaxAggregateInputType = {
   username?: true
   pfpUrl?: true
   score?: true
+  isAgent?: true
 }
 
 export type PlayerCountAggregateInputType = {
@@ -114,6 +119,7 @@ export type PlayerCountAggregateInputType = {
   username?: true
   pfpUrl?: true
   score?: true
+  isAgent?: true
   _all?: true
 }
 
@@ -211,6 +217,7 @@ export type PlayerGroupByOutputType = {
   username: string | null
   pfpUrl: string | null
   score: number
+  isAgent: boolean
   _count: PlayerCountAggregateOutputType | null
   _avg: PlayerAvgAggregateOutputType | null
   _sum: PlayerSumAggregateOutputType | null
@@ -244,6 +251,7 @@ export type PlayerWhereInput = {
   username?: Prisma.StringNullableFilter<"Player"> | string | null
   pfpUrl?: Prisma.StringNullableFilter<"Player"> | string | null
   score?: Prisma.IntFilter<"Player"> | number
+  isAgent?: Prisma.BoolFilter<"Player"> | boolean
   answers?: Prisma.AnswerListRelationFilter
   pool?: Prisma.XOR<Prisma.PoolScalarRelationFilter, Prisma.PoolWhereInput>
 }
@@ -256,6 +264,7 @@ export type PlayerOrderByWithRelationInput = {
   username?: Prisma.SortOrderInput | Prisma.SortOrder
   pfpUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   score?: Prisma.SortOrder
+  isAgent?: Prisma.SortOrder
   answers?: Prisma.AnswerOrderByRelationAggregateInput
   pool?: Prisma.PoolOrderByWithRelationInput
 }
@@ -272,6 +281,7 @@ export type PlayerWhereUniqueInput = Prisma.AtLeast<{
   username?: Prisma.StringNullableFilter<"Player"> | string | null
   pfpUrl?: Prisma.StringNullableFilter<"Player"> | string | null
   score?: Prisma.IntFilter<"Player"> | number
+  isAgent?: Prisma.BoolFilter<"Player"> | boolean
   answers?: Prisma.AnswerListRelationFilter
   pool?: Prisma.XOR<Prisma.PoolScalarRelationFilter, Prisma.PoolWhereInput>
 }, "id" | "poolId_fid">
@@ -284,6 +294,7 @@ export type PlayerOrderByWithAggregationInput = {
   username?: Prisma.SortOrderInput | Prisma.SortOrder
   pfpUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   score?: Prisma.SortOrder
+  isAgent?: Prisma.SortOrder
   _count?: Prisma.PlayerCountOrderByAggregateInput
   _avg?: Prisma.PlayerAvgOrderByAggregateInput
   _max?: Prisma.PlayerMaxOrderByAggregateInput
@@ -302,6 +313,7 @@ export type PlayerScalarWhereWithAggregatesInput = {
   username?: Prisma.StringNullableWithAggregatesFilter<"Player"> | string | null
   pfpUrl?: Prisma.StringNullableWithAggregatesFilter<"Player"> | string | null
   score?: Prisma.IntWithAggregatesFilter<"Player"> | number
+  isAgent?: Prisma.BoolWithAggregatesFilter<"Player"> | boolean
 }
 
 export type PlayerCreateInput = {
@@ -310,6 +322,7 @@ export type PlayerCreateInput = {
   username?: string | null
   pfpUrl?: string | null
   score?: number
+  isAgent?: boolean
   answers?: Prisma.AnswerCreateNestedManyWithoutPlayerInput
   pool: Prisma.PoolCreateNestedOneWithoutPlayersInput
 }
@@ -322,6 +335,7 @@ export type PlayerUncheckedCreateInput = {
   username?: string | null
   pfpUrl?: string | null
   score?: number
+  isAgent?: boolean
   answers?: Prisma.AnswerUncheckedCreateNestedManyWithoutPlayerInput
 }
 
@@ -331,6 +345,7 @@ export type PlayerUpdateInput = {
   username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pfpUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   score?: Prisma.IntFieldUpdateOperationsInput | number
+  isAgent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   answers?: Prisma.AnswerUpdateManyWithoutPlayerNestedInput
   pool?: Prisma.PoolUpdateOneRequiredWithoutPlayersNestedInput
 }
@@ -343,6 +358,7 @@ export type PlayerUncheckedUpdateInput = {
   username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pfpUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   score?: Prisma.IntFieldUpdateOperationsInput | number
+  isAgent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   answers?: Prisma.AnswerUncheckedUpdateManyWithoutPlayerNestedInput
 }
 
@@ -354,6 +370,7 @@ export type PlayerCreateManyInput = {
   username?: string | null
   pfpUrl?: string | null
   score?: number
+  isAgent?: boolean
 }
 
 export type PlayerUpdateManyMutationInput = {
@@ -362,6 +379,7 @@ export type PlayerUpdateManyMutationInput = {
   username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pfpUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   score?: Prisma.IntFieldUpdateOperationsInput | number
+  isAgent?: Prisma.BoolFieldUpdateOperationsInput | boolean
 }
 
 export type PlayerUncheckedUpdateManyInput = {
@@ -372,6 +390,7 @@ export type PlayerUncheckedUpdateManyInput = {
   username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pfpUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   score?: Prisma.IntFieldUpdateOperationsInput | number
+  isAgent?: Prisma.BoolFieldUpdateOperationsInput | boolean
 }
 
 export type PlayerListRelationFilter = {
@@ -397,6 +416,7 @@ export type PlayerCountOrderByAggregateInput = {
   username?: Prisma.SortOrder
   pfpUrl?: Prisma.SortOrder
   score?: Prisma.SortOrder
+  isAgent?: Prisma.SortOrder
 }
 
 export type PlayerAvgOrderByAggregateInput = {
@@ -414,6 +434,7 @@ export type PlayerMaxOrderByAggregateInput = {
   username?: Prisma.SortOrder
   pfpUrl?: Prisma.SortOrder
   score?: Prisma.SortOrder
+  isAgent?: Prisma.SortOrder
 }
 
 export type PlayerMinOrderByAggregateInput = {
@@ -424,6 +445,7 @@ export type PlayerMinOrderByAggregateInput = {
   username?: Prisma.SortOrder
   pfpUrl?: Prisma.SortOrder
   score?: Prisma.SortOrder
+  isAgent?: Prisma.SortOrder
 }
 
 export type PlayerSumOrderByAggregateInput = {
@@ -480,8 +502,8 @@ export type PlayerUncheckedUpdateManyWithoutPoolNestedInput = {
   deleteMany?: Prisma.PlayerScalarWhereInput | Prisma.PlayerScalarWhereInput[]
 }
 
-export type NullableStringFieldUpdateOperationsInput = {
-  set?: string | null
+export type BoolFieldUpdateOperationsInput = {
+  set?: boolean
 }
 
 export type PlayerCreateNestedOneWithoutAnswersInput = {
@@ -504,6 +526,7 @@ export type PlayerCreateWithoutPoolInput = {
   username?: string | null
   pfpUrl?: string | null
   score?: number
+  isAgent?: boolean
   answers?: Prisma.AnswerCreateNestedManyWithoutPlayerInput
 }
 
@@ -514,6 +537,7 @@ export type PlayerUncheckedCreateWithoutPoolInput = {
   username?: string | null
   pfpUrl?: string | null
   score?: number
+  isAgent?: boolean
   answers?: Prisma.AnswerUncheckedCreateNestedManyWithoutPlayerInput
 }
 
@@ -554,6 +578,7 @@ export type PlayerScalarWhereInput = {
   username?: Prisma.StringNullableFilter<"Player"> | string | null
   pfpUrl?: Prisma.StringNullableFilter<"Player"> | string | null
   score?: Prisma.IntFilter<"Player"> | number
+  isAgent?: Prisma.BoolFilter<"Player"> | boolean
 }
 
 export type PlayerCreateWithoutAnswersInput = {
@@ -562,6 +587,7 @@ export type PlayerCreateWithoutAnswersInput = {
   username?: string | null
   pfpUrl?: string | null
   score?: number
+  isAgent?: boolean
   pool: Prisma.PoolCreateNestedOneWithoutPlayersInput
 }
 
@@ -573,6 +599,7 @@ export type PlayerUncheckedCreateWithoutAnswersInput = {
   username?: string | null
   pfpUrl?: string | null
   score?: number
+  isAgent?: boolean
 }
 
 export type PlayerCreateOrConnectWithoutAnswersInput = {
@@ -597,6 +624,7 @@ export type PlayerUpdateWithoutAnswersInput = {
   username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pfpUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   score?: Prisma.IntFieldUpdateOperationsInput | number
+  isAgent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   pool?: Prisma.PoolUpdateOneRequiredWithoutPlayersNestedInput
 }
 
@@ -608,6 +636,7 @@ export type PlayerUncheckedUpdateWithoutAnswersInput = {
   username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pfpUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   score?: Prisma.IntFieldUpdateOperationsInput | number
+  isAgent?: Prisma.BoolFieldUpdateOperationsInput | boolean
 }
 
 export type PlayerCreateManyPoolInput = {
@@ -617,6 +646,7 @@ export type PlayerCreateManyPoolInput = {
   username?: string | null
   pfpUrl?: string | null
   score?: number
+  isAgent?: boolean
 }
 
 export type PlayerUpdateWithoutPoolInput = {
@@ -625,6 +655,7 @@ export type PlayerUpdateWithoutPoolInput = {
   username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pfpUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   score?: Prisma.IntFieldUpdateOperationsInput | number
+  isAgent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   answers?: Prisma.AnswerUpdateManyWithoutPlayerNestedInput
 }
 
@@ -635,6 +666,7 @@ export type PlayerUncheckedUpdateWithoutPoolInput = {
   username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pfpUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   score?: Prisma.IntFieldUpdateOperationsInput | number
+  isAgent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   answers?: Prisma.AnswerUncheckedUpdateManyWithoutPlayerNestedInput
 }
 
@@ -645,6 +677,7 @@ export type PlayerUncheckedUpdateManyWithoutPoolInput = {
   username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pfpUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   score?: Prisma.IntFieldUpdateOperationsInput | number
+  isAgent?: Prisma.BoolFieldUpdateOperationsInput | boolean
 }
 
 
@@ -686,6 +719,7 @@ export type PlayerSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   username?: boolean
   pfpUrl?: boolean
   score?: boolean
+  isAgent?: boolean
   answers?: boolean | Prisma.Player$answersArgs<ExtArgs>
   pool?: boolean | Prisma.PoolDefaultArgs<ExtArgs>
   _count?: boolean | Prisma.PlayerCountOutputTypeDefaultArgs<ExtArgs>
@@ -699,6 +733,7 @@ export type PlayerSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extens
   username?: boolean
   pfpUrl?: boolean
   score?: boolean
+  isAgent?: boolean
   pool?: boolean | Prisma.PoolDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["player"]>
 
@@ -710,6 +745,7 @@ export type PlayerSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extens
   username?: boolean
   pfpUrl?: boolean
   score?: boolean
+  isAgent?: boolean
   pool?: boolean | Prisma.PoolDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["player"]>
 
@@ -721,9 +757,10 @@ export type PlayerSelectScalar = {
   username?: boolean
   pfpUrl?: boolean
   score?: boolean
+  isAgent?: boolean
 }
 
-export type PlayerOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "poolId" | "fid" | "address" | "username" | "pfpUrl" | "score", ExtArgs["result"]["player"]>
+export type PlayerOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "poolId" | "fid" | "address" | "username" | "pfpUrl" | "score" | "isAgent", ExtArgs["result"]["player"]>
 export type PlayerInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   answers?: boolean | Prisma.Player$answersArgs<ExtArgs>
   pool?: boolean | Prisma.PoolDefaultArgs<ExtArgs>
@@ -750,6 +787,7 @@ export type $PlayerPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
     username: string | null
     pfpUrl: string | null
     score: number
+    isAgent: boolean
   }, ExtArgs["result"]["player"]>
   composites: {}
 }
@@ -1182,6 +1220,7 @@ export interface PlayerFieldRefs {
   readonly username: Prisma.FieldRef<"Player", 'String'>
   readonly pfpUrl: Prisma.FieldRef<"Player", 'String'>
   readonly score: Prisma.FieldRef<"Player", 'Int'>
+  readonly isAgent: Prisma.FieldRef<"Player", 'Boolean'>
 }
     
 

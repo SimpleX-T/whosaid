@@ -1,0 +1,108 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Pool {
+  id          Int        @id @default(autoincrement())
+  contractId  Int        @unique
+  entryFee    String
+  prizePool   String     @default("0")
+  maxPlayers  Int
+  playerCount Int        @default(0)
+  status      PoolStatus @default(OPEN)
+  startTime   DateTime
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  players Player[]
+  game    Game?
+}
+
+model Player {
+  id       Int      @id @default(autoincrement())
+  poolId   Int
+  fid      Int
+  address  String
+  username String?
+  pfpUrl   String?
+  score    Int      @default(0)
+  answers  Answer[]
+
+  pool Pool @relation(fields: [poolId], references: [id])
+
+  @@unique([poolId, fid])
+}
+
+model Game {
+  id              Int        @id @default(autoincrement())
+  poolId          Int        @unique
+  currentQuestion Int        @default(0)
+  totalQuestions  Int        @default(10)
+  status          GameStatus @default(WAITING)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  pool      Pool       @relation(fields: [poolId], references: [id])
+  questions Question[]
+}
+
+model Question {
+  id             Int      @id @default(autoincrement())
+  gameId         Int
+  questionNumber Int
+  text           String
+  correctAnswer  String
+  correctKOLFid  Int
+  options        Json
+  difficulty     String   @default("medium")
+  createdAt      DateTime @default(now())
+
+  game    Game     @relation(fields: [gameId], references: [id])
+  answers Answer[]
+
+  @@unique([gameId, questionNumber])
+}
+
+model Answer {
+  id          Int      @id @default(autoincrement())
+  playerId    Int
+  questionId  Int
+  answer      String
+  timeElapsed Float
+  isCorrect   Boolean
+  points      Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  player   Player   @relation(fields: [playerId], references: [id])
+  question Question @relation(fields: [questionId], references: [id])
+
+  @@unique([playerId, questionId])
+}
+
+model KOL {
+  fid         Int      @id
+  username    String   @unique
+  displayName String
+  pfpUrl      String?
+  bio         String?
+  difficulty  String   @default("medium")
+  lastFetched DateTime @default(now())
+}
+
+enum PoolStatus {
+  OPEN
+  STARTED
+  COMPLETED
+}
+
+enum GameStatus {
+  WAITING
+  PLAYING
+  REVEALING
+  FINISHED
+}

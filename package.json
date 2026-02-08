@@ -92,7 +92,7 @@
     "@types/react-dom": "^19",
     "@vercel/sdk": "^1.9.0",
     "crypto": "^1.0.1",
-    "eslint": "^8",
+    "eslint": "^10",
     "eslint-config-next": "15.0.3",
     "inquirer": "^10.2.2",
     "pino-pretty": "^13.0.0",
